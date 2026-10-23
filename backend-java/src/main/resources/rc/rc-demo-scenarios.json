@@ -1,0 +1,44 @@
+{
+  "note": "DEMO / MOCK - NOT PRODUCTION EVIDENCE. Scenario values read by the RC mock collector (RcMockIntegration). The rule engine and the dashboard never read this file: they only see the evidence the collector emits. A field set to null is omitted from the payload (a missing field); 'scanAgeDays' becomes a 'scanDate' that many days before the collection date.",
+  "applications": {
+    "net-banking": {
+      "environment": "DEMO", "asset": "netbanking-node-01", "technology": "Java/Oracle/NGINX", "owner": "app.owner.netbanking",
+      "rcs": {
+        "RC-001": { "hardeningStatus": "HARDENED" },
+        "RC-003": { "require_secure_transport": "ON" },
+        "RC-005": { "excessPrivilegedAccounts": 0 },
+        "RC-009": { "audit_logging": "ENABLED" },
+        "RC-011": { "patch_status": "CURRENT" },
+        "RC-012": { "scanAgeDays": 7, "unresolvedCriticalFindings": 0 },
+        "RC-020": { "unresolvedCriticalSast": 0 },
+        "RC-029": {}
+      }
+    },
+    "mobile-banking": {
+      "environment": "DEMO", "asset": "mobilebanking-node-01", "technology": "Kotlin/PostgreSQL/Kubernetes", "owner": "app.owner.mobile",
+      "rcs": {
+        "RC-001": { "hardeningStatus": "NON_HARDENED" },
+        "RC-003": { "require_secure_transport": "OFF" },
+        "RC-005": { "excessPrivilegedAccounts": 3 },
+        "RC-009": { "audit_logging": "ENABLED" },
+        "RC-011": { "patch_status": "OUTDATED" },
+        "RC-012": { "scanAgeDays": 5, "unresolvedCriticalFindings": 2 },
+        "RC-020": { "unresolvedCriticalSast": 2 },
+        "RC-029": { "owner": null }
+      }
+    },
+    "payments": {
+      "environment": "DEMO", "asset": "payments-node-01", "technology": "Go/PostgreSQL/Redis", "owner": "app.owner.payments",
+      "rcs": {
+        "RC-001": { "hardeningStatus": "HARDENED" },
+        "RC-003": { "require_secure_transport": "ON" },
+        "RC-005": { "excessPrivilegedAccounts": 0 },
+        "RC-009": { "audit_logging": "DISABLED" },
+        "RC-011": { "patch_status": "CURRENT" },
+        "RC-012": { "scanAgeDays": 90, "unresolvedCriticalFindings": 0 },
+        "RC-020": { "unresolvedCriticalSast": 0 },
+        "RC-029": {}
+      }
+    }
+  }
+}

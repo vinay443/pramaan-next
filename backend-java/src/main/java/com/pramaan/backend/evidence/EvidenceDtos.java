@@ -2,6 +2,7 @@ package com.pramaan.backend.evidence;
 
 import com.pramaan.backend.evidence.domain.EvidenceRecord;
 import com.pramaan.backend.evidence.domain.EvidenceVersion;
+import com.pramaan.backend.evidence.domain.IntegrityState;
 import jakarta.validation.constraints.NotBlank;
 import java.time.Instant;
 import java.util.List;
@@ -100,7 +101,13 @@ public final class EvidenceDtos {
             Instant updatedAt,
             Map<String, String> tags,
             EvidenceVersionView latest,
-            IntegrityStatus integrityStatus) {
+            IntegrityStatus integrityStatus,
+            boolean metadataComplete,
+            List<String> missingMetadata,
+            String integrityState,
+            Instant integrityCheckedAt,
+            String integrityCheckedBy,
+            boolean integrityFlagged) {
 
         /** Integrity unverified — caller has no object-store access at this call site (e.g. right after ingest). */
         public static EvidenceView from(EvidenceRecord r) {
@@ -111,12 +118,16 @@ public final class EvidenceDtos {
             Map<String, String> tags = new TreeMap<>();
             r.getTags().forEach(t -> tags.put(t.getTagKey(), t.getTagValue()));
             EvidenceVersion latest = r.latestVersion();
+            var completeness = MetadataCompleteness.evaluate(r);
             return new EvidenceView(r.getId().toString(), r.getEvidenceKey(), r.getApplicationSlug(),
                     r.getControlId(), r.getFramework(), r.getSourceSystem(), r.getSourceObjectId(),
                     r.getTitle(), r.getCurrentVersion(), r.getLifecycleState().name(),
                     r.getCreatedAt(), r.getUpdatedAt(), tags,
                     latest == null ? null : EvidenceVersionView.from(latest),
-                    integrityStatus);
+                    integrityStatus, completeness.complete(), completeness.missing(),
+                    latest == null ? IntegrityState.NOT_VERIFIED.name() : latest.getIntegrityState().name(),
+                    latest == null ? null : latest.getIntegrityCheckedAt(),
+                    latest == null ? null : latest.getIntegrityCheckedBy(), r.isIntegrityFlagged());
         }
     }
 
@@ -135,7 +146,8 @@ public final class EvidenceDtos {
             Freshness freshness,
             Integrity integrity,
             int duplicateHashes,
-            List<Map<String, Object>> bySource) {
+            List<Map<String, Object>> bySource,
+            Map<String, Integer> integrityStates) {
 
         public record Freshness(int fresh, int aging, int stale, int unknown) {}
 

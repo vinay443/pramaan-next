@@ -42,6 +42,7 @@ public class SchedulerAccessPolicy implements HandlerInterceptor {
     /** Bulk evidence upload (POST /api/v1/evidence/bulk/upload): same writers as the scheduler. */
     static final Set<String> UPLOAD_ROLES = Set.of("APP", "ADMIN");
     static final String BULK_UPLOAD_PATH = "/api/v1/evidence/bulk/upload";
+    static final String EVIDENCE_QUERY_ASK_PATH = "/api/v1/evidence-query/ask";
     /** FT006 metadata edit (PATCH /api/v1/evidence/{id}/metadata): APP and ADMIN. APP ownership of the application is not enforced. */
     static final Set<String> METADATA_EDIT_ROLES = Set.of("APP", "ADMIN");
     static final String METADATA_PATH_PATTERN = "/api/v1/evidence/*/metadata";
@@ -107,7 +108,9 @@ public class SchedulerAccessPolicy implements HandlerInterceptor {
         } else {
             boolean read = HttpMethod.GET.matches(req.getMethod()) || HttpMethod.HEAD.matches(req.getMethod())
                     // marking your own notifications read is view-level; PUT settings stays MANAGE
-                    || (HttpMethod.POST.matches(req.getMethod()) && uri.startsWith("/api/v1/notifications"));
+                    || (HttpMethod.POST.matches(req.getMethod()) && uri.startsWith("/api/v1/notifications"))
+                    // asking a read-only evidence question is view-level: any known persona may ask
+                    || (HttpMethod.POST.matches(req.getMethod()) && uri.equals(EVIDENCE_QUERY_ASK_PATH));
             if (!read && !MANAGE_ROLES.contains(role)) {
                 security.record(Type.ACCESS_DENIED, "refused: manage the scheduler (" + req.getMethod() + ")", req);
                 return reject(res, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN",
@@ -183,7 +186,8 @@ public class SchedulerAccessPolicy implements HandlerInterceptor {
                     "/api/v1/sources/**", "/api/v1/system/**",
                     "/api/v1/notifications", "/api/v1/notifications/**", "/api/v1/security/**",
                     "/api/v1/evidence/*/observations", "/api/v1/observations", "/api/v1/observations/**",
-                    "/api/v1/dashboard/**", "/api/v1/retention/**", BULK_UPLOAD_PATH, METADATA_PATH_PATTERN);
+                    "/api/v1/dashboard/**", "/api/v1/retention/**", "/api/v1/evidence-query/**", BULK_UPLOAD_PATH,
+                    METADATA_PATH_PATTERN);
         }
     }
 }

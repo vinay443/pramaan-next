@@ -325,3 +325,31 @@ describe('Dashboard — Admin (platform-ops only)', () => {
     }
   })
 })
+
+describe('Dashboard — reusable controls and integrity controls on the persona dashboards', () => {
+  afterEach(() => sessionStorage.removeItem(PERSONA_STORAGE_KEY))
+
+  it('the Auditor Overview tab has the reusable-controls panel and Verify all', async () => {
+    sessionStorage.setItem(PERSONA_STORAGE_KEY, 'AUDITOR')
+    renderOffline(<Dashboard />)
+
+    expect(await screen.findByText('Reusable controls — implementation status')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Verify all' })).toBeInTheDocument()
+  })
+
+  it('the Admin System Health tab has the reusable-controls panel and Verify all', async () => {
+    sessionStorage.setItem(PERSONA_STORAGE_KEY, 'ADMIN')
+    renderOffline(<Dashboard />)
+
+    expect(await screen.findByText('Reusable controls — implementation status')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Verify all' })).toBeInTheDocument()
+  })
+
+  it('other personas do not get the panel (it is an Auditor / Admin working view)', async () => {
+    sessionStorage.setItem(PERSONA_STORAGE_KEY, 'CIO')
+    renderOffline(<Dashboard />)
+
+    await screen.findByRole('tab', { name: 'Posture Overview' })
+    expect(screen.queryByText('Reusable controls — implementation status')).not.toBeInTheDocument()
+  })
+})

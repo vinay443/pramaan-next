@@ -152,6 +152,37 @@ export interface EvidenceView {
   tags: Record<string, string>
   latest?: EvidenceVersionView | null
   integrityStatus?: IntegrityStatus
+  /** Every required metadata field is present (computed from what is stored). */
+  metadataComplete?: boolean
+  missingMetadata?: string[]
+  /** Persisted result of the last integrity verification of the current version. */
+  integrityState?: IntegrityState
+  integrityCheckedAt?: string | null
+  integrityCheckedBy?: string | null
+  integrityFlagged?: boolean
+}
+
+export type IntegrityState = "VERIFIED" | "MISMATCH" | "NOT_VERIFIED" | "CONTENT_UNAVAILABLE"
+
+export interface IntegrityVerification {
+  evidenceId: string
+  version: number
+  state: IntegrityState
+  expectedSha256: string
+  actualSha256?: string | null
+  checkedAt: string
+  checkedBy: string
+  detail: string
+  recordFlagged: boolean
+}
+
+export interface IntegrityVerifyAll {
+  scanned: number
+  byState: Record<string, number>
+  truncated: boolean
+  limit: number
+  checkedAt: string
+  checkedBy: string
 }
 
 /** UC04 hash-integrity verdict for a record's current version (SHA-256 recomputed from the object store). */
@@ -661,6 +692,8 @@ export interface EvidenceDashboard {
   integrity: { checked: number; intact: number; mismatch: number; missingObject: number }
   duplicateHashes: number
   bySource: Array<Record<string, unknown>>
+  /** Persisted integrity state of every record current version. */
+  integrityStates?: Record<string, number>
 }
 
 export interface Page<T> {
@@ -1331,4 +1364,195 @@ export interface RetentionRun {
   scanned: number
   archived: number
   skipped: number
+}
+
+// ---- reusable-control (RC) dashboard — DEMO / MOCK data ---------------------
+
+export type RcImplementationStatus = 'IMPLEMENTED' | 'NOT_IMPLEMENTED' | 'INSUFFICIENT_EVIDENCE' | 'UNABLE_TO_DETERMINE'
+
+export interface RcFrameworkTag {
+  code: string
+  mappingStrength: string
+  authoritative: boolean
+  mappingSource: string
+  validationStatus: string
+}
+
+export interface RcDashboardRow {
+  evidenceId?: string | null
+  evidenceName?: string | null
+  /** Evidence source label, e.g. RC_DEMO_MOCK or SHAREPOINT_MOCK. */
+  source?: string | null
+  applicationSlug: string
+  environment?: string | null
+  frameworks: RcFrameworkTag[]
+  rcId: string
+  reusableControl?: string | null
+  expectedResult: string
+  actualResult?: string | null
+  implementationStatus: RcImplementationStatus
+  assessmentReason: string
+  ruleId: string
+  collectionTime?: string | null
+  assessedAt: string
+  auditorStatus: string
+  sha256?: string | null
+  version: number
+  mock: boolean
+  productionEvidence: boolean
+  integrityState?: IntegrityState
+  integrityCheckedAt?: string | null
+  integrityFlagged?: boolean
+  metadataComplete?: boolean
+  missingMetadata?: string[]
+}
+
+export interface RcDashboard {
+  total: number
+  rows: RcDashboardRow[]
+  applications: string[]
+  frameworks: string[]
+  reusableControls: string[]
+  statuses: string[]
+  mock: boolean
+  productionEvidence: boolean
+  demoLabel: string
+  mappingLabel: string
+}
+
+export interface RcDashboardFilters {
+  application?: string
+  framework?: string
+  rcId?: string
+  status?: string
+}
+
+// ---- application technology baseline + drift (DEMO / MOCK profile source) ------------------------------------
+
+export interface TechComponent {
+  name: string
+  version: string
+  role: string
+}
+
+export interface TechBaselineView {
+  id: string
+  applicationSlug: string
+  environment: string
+  version: number
+  components: TechComponent[]
+  platform: Record<string, string>
+  source: string
+  reason: string
+  capturedAt: string
+  mock: boolean
+  demoLabel: string
+}
+
+export interface DriftItemView {
+  type: 'TECH_ADDED' | 'TECH_REMOVED' | 'VERSION_CHANGED' | 'PLATFORM_CHANGED' | string
+  technology: string
+  role?: string | null
+  from?: string | null
+  to?: string | null
+  detail?: string | null
+}
+
+export interface DriftImpact {
+  affectedRcs: Array<{ rcId: string; name?: string | null; reason: string }>
+  coverage: Array<{ technology: string; coverage: 'REUSE' | 'DEVELOPMENT_REQUIRED' | string; evidence: string }>
+  recommendation: 'PARTIAL' | 'FULL' | string
+  itemPolicy: Record<string, string>
+  revalidation: Array<{ applicationSlug: string; environment: string; rcId: string }>
+}
+
+export type DriftStatus =
+  | 'DETECTED'
+  | 'IMPACT_ASSESSED'
+  | 'REONBOARDING_PLANNED'
+  | 'REONBOARDING_COMPLETED'
+  | 'DISMISSED'
+
+export interface DriftEventView {
+  id: string
+  applicationSlug: string
+  environment: string
+  baselineVersion: number
+  status: DriftStatus
+  recommendation?: string | null
+  diffHash: string
+  source: string
+  items: DriftItemView[]
+  impact?: DriftImpact | null
+  plan?: Record<string, unknown> | null
+  scanId?: string | null
+  createdAt: string
+  updatedAt: string
+  closedAt?: string | null
+  mock: boolean
+  demoLabel: string
+}
+
+export interface DriftCheckSummary {
+  checked: number
+  eventsCreated: number
+  alreadyOpen: number
+  noDrift: number
+  skipped: number
+  results: Array<{ applicationSlug: string; environment: string; baselineVersion?: number | null; outcome: string; eventId?: string | null; itemCount: number; recommendation?: string | null }>
+  mock: boolean
+  demoLabel: string
+}
+
+// ---- governed evidence querying (read-only, deterministic) ---------------------------------------------------
+
+export interface EvidenceQueryRow {
+  evidenceId?: string | null
+  version?: number | null
+  application?: string | null
+  environment?: string | null
+  rcId?: string | null
+  rcName?: string | null
+  frameworks: string[]
+  source?: string | null
+  collectedAt?: string | null
+  sha256?: string | null
+  implementationStatus?: string | null
+  auditorStatus?: string | null
+  integrityState?: string | null
+  mock: boolean
+  productionEvidence: boolean
+  mappingLabel?: string | null
+  note?: string | null
+}
+
+export interface EvidenceQueryCandidate {
+  intent: string
+  title: string
+  missingSlots: string[]
+  examples: string[]
+}
+
+export interface EvidenceQueryAnswer {
+  question: string
+  supported: boolean
+  intent?: string | null
+  intentTitle?: string | null
+  slots: Record<string, unknown>
+  answer: string
+  total: number
+  truncated: boolean
+  rows: EvidenceQueryRow[]
+  unknownNames: string[]
+  closestIntents: EvidenceQueryCandidate[]
+  exampleQuestions: string[]
+  note: string
+  readOnly: boolean
+  demoLabel: string
+}
+
+export interface EvidenceQueryExample {
+  intent: string
+  title: string
+  question: string
 }

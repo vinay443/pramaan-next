@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { listEvidence } from '../api/endpoints'
 import { onDataEvent } from '../api/events'
 import type { EvidenceQueryParams, EvidenceView } from '../api/types'
@@ -144,7 +144,9 @@ export function EvidenceRepository() {
                   <th>Control</th>
                   <th>Frameworks</th>
                   <th>Collected</th>
-                  <th>Integrity</th>
+                  <th title="SHA-256 recomputed from the stored content every time this list loads. The persisted result of a Verify action is shown on the Dashboard and the evidence detail page.">
+                    Integrity (checked on load)
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -169,7 +171,9 @@ export function EvidenceRepository() {
                           </button>
                         </td>
                         <td className="cell-truncate" title={name}>
-                          <code className="small">{name}</code>
+                          <Link to={`/evidence/${r.evidenceId}`} onClick={(e) => e.stopPropagation()}>
+                            <code className="small">{name}</code>
+                          </Link>
                         </td>
                         <td className="cell-truncate" title={fileName(r)}>
                           {fileName(r)}

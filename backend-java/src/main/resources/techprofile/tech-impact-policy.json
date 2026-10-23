@@ -1,0 +1,10 @@
+{
+  "note": "Re-onboarding recommendation per drift item type. The event recommendation is FULL if any item is FULL, otherwise PARTIAL.",
+  "recommendation": {
+    "VERSION_CHANGED": "PARTIAL",
+    "TECH_ADDED": "PARTIAL",
+    "TECH_REMOVED": "PARTIAL",
+    "PLATFORM_CHANGED": "FULL"
+  },
+  "alwaysAffectedRcs": ["RC-029"]
+}

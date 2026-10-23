@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { getOnboardingPlan, getOnboardingScan, listReuseControls, onboardApplication, startOnboardingScan } from '../api/endpoints'
 import type { ControlFrameworks, Criticality, OnboardingPhaseKey, OnboardingScanRequest, OnboardingScanView } from '../api/types'
 import { useAsync } from '../hooks/useAsync'
+import { TechDriftPanel } from '../components/TechDriftPanel'
 import { DataTable, ErrorNote, Loading, Meter, Section, StatCard, StatusPill } from '../components/ui'
 
 const TERMINAL = new Set(['COMPLETED', 'FAILED'])
@@ -477,6 +478,8 @@ export function Onboarding() {
         <code>phase2/onboarding.json</code>. Pick which applications to onboard — onboarding is a
         selective, idempotent upsert via the application store. Backed by <code>/api/v1/onboarding</code>.
       </p>
+
+      <TechDriftPanel />
 
       <Section
         title="Onboard a new application"

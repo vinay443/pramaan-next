@@ -1,0 +1,20 @@
+{
+  "note": "Role and evidence baseline type per technology name (case-insensitive). baselineType links a technology to the evidence requirements (rc evidence_requirement.baseline_type) that rely on it. Unlisted technologies default to role MIDDLEWARE with no baseline type.",
+  "technologies": {
+    "PostgreSQL":  { "role": "DATABASE",   "baselineType": "DB" },
+    "Oracle":      { "role": "DATABASE",   "baselineType": "DB" },
+    "MySQL":       { "role": "DATABASE",   "baselineType": "DB" },
+    "Redis":       { "role": "DATABASE",   "baselineType": "DB" },
+    "YugabyteDB":  { "role": "DATABASE",   "baselineType": "DB" },
+    "NGINX":       { "role": "WEB_SERVER", "baselineType": "NGINX" },
+    "Tomcat":      { "role": "MIDDLEWARE", "baselineType": "MIDDLEWARE" },
+    "RabbitMQ":    { "role": "MIDDLEWARE", "baselineType": "MIDDLEWARE" },
+    "Java":        { "role": "RUNTIME" },
+    "Go":          { "role": "RUNTIME" },
+    "Kotlin":      { "role": "RUNTIME" },
+    "Kubernetes":  { "role": "PLATFORM" },
+    "RHEL":        { "role": "OS",         "baselineType": "OS" },
+    "Linux":       { "role": "OS",         "baselineType": "OS" },
+    "Jenkins":     { "role": "CICD" }
+  }
+}

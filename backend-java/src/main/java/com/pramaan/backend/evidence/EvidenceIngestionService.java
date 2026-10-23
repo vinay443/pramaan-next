@@ -12,6 +12,7 @@ import com.pramaan.backend.evidence.domain.EvidenceRecord;
 import com.pramaan.backend.evidence.domain.EvidenceTag;
 import com.pramaan.backend.evidence.domain.EvidenceVersion;
 import com.pramaan.backend.evidence.repo.EvidenceRecordRepository;
+import com.pramaan.backend.rc.RcAssessmentService;
 import com.pramaan.backend.rules.CheckDtos.EvaluateRequest;
 import com.pramaan.backend.rules.RuleEvaluationService;
 import com.pramaan.backend.storage.ObjectStore;
@@ -50,12 +51,17 @@ public class EvidenceIngestionService {
     private final ControlFrameworkCatalog controlFrameworks;
     private final EvidenceControlCatalog controlCatalog;
     private final Clock clock;
+    private final RcAssessmentService rcAssessments;
+    private final CollectionCycle cycles;
 
     public EvidenceIngestionService(EvidenceRecordRepository records, ApplicationService applications,
                                     ObjectStore objectStore, EvidenceLifecycleService lifecycle,
                                     RuleEvaluationService ruleEvaluation,
                                     ControlFrameworkCatalog controlFrameworks,
-                                    EvidenceControlCatalog controlCatalog, Clock clock) {
+                                    EvidenceControlCatalog controlCatalog, Clock clock,
+                                    RcAssessmentService rcAssessments, CollectionCycle cycles) {
+        this.cycles = cycles;
+        this.rcAssessments = rcAssessments;
         this.records = records;
         this.applications = applications;
         this.objectStore = objectStore;
@@ -184,9 +190,14 @@ public class EvidenceIngestionService {
         // this exact key (record id + version + sha) and so adds no second object; only a failed first CREATE orphans one.
         objectStore.put(objectKey, content, contentType);
 
+        // every version carries its collection cycle; callers that know it (scheduler, bulk upload) set it themselves
+        Map<String, String> versionMetadata = new LinkedHashMap<>(req.metadata() == null ? Map.of() : req.metadata());
+        if (versionMetadata.get(CollectionCycle.KEY) == null || versionMetadata.get(CollectionCycle.KEY).isBlank()) {
+            versionMetadata.put(CollectionCycle.KEY, cycles.forInstant(now));
+        }
         EvidenceVersion version = new EvidenceVersion(UUID.randomUUID(), nextVersion, sha, contentType,
                 content.length, objectKey, collectedAt, req.collectedBy(), ingestionRunId,
-                sanitize(req.metadata()), now);
+                sanitize(versionMetadata), now);
         record.addVersion(version);
         String reqEnv = environmentOf(req);
         String standardName = evidenceName(record, evidenceType,
@@ -213,6 +224,8 @@ public class EvidenceIngestionService {
     private void autoEvaluate(EvidenceRecord record) {
         ruleEvaluation.evaluate(new EvaluateRequest(record.getApplicationSlug(), null,
                 record.getControlId(), null));
+        // reusable-control (RC) evidence: deterministic system assessment, separate from the auditor lifecycle
+        rcAssessments.assessIfRc(record);
     }
 
     /**

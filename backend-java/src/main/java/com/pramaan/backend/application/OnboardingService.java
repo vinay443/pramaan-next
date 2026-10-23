@@ -4,6 +4,8 @@ import com.pramaan.backend.application.ApplicationDtos.UpsertRequest;
 import com.pramaan.backend.application.OnboardingCatalog.OnboardingEntry;
 import com.pramaan.backend.integrations.IntegrationRegistry;
 import com.pramaan.backend.scheduler.SchedulerDtos.RunRequest;
+import com.pramaan.backend.techprofile.TechBaseline;
+import com.pramaan.backend.techprofile.TechnologyBaselineService;
 import com.pramaan.backend.scheduler.SchedulerDtos.RunView;
 import com.pramaan.backend.scheduler.SchedulerService;
 import com.pramaan.backend.scheduler.domain.SchedulerRun.Trigger;
@@ -32,10 +34,12 @@ public class OnboardingService {
     private final ApplicationRepository applicationRepo;
     private final IntegrationRegistry integrations;
     private final SchedulerService scheduler;
+    private final TechnologyBaselineService baselines;
 
     public OnboardingService(OnboardingCatalog catalog, ApplicationService applications,
                              ApplicationRepository applicationRepo, IntegrationRegistry integrations,
-                             SchedulerService scheduler) {
+                             SchedulerService scheduler, TechnologyBaselineService baselines) {
+        this.baselines = baselines;
         this.catalog = catalog;
         this.applications = applications;
         this.applicationRepo = applicationRepo;
@@ -103,6 +107,8 @@ public class OnboardingService {
             applications.upsert(new UpsertRequest(e.slug(), e.name(), e.businessUnit(),
                     e.criticality(), e.owner(), e.technology()));
             slugs.add(e.slug());
+            // the technology baseline (v1) is captured when onboarding completes; an existing baseline is kept
+            baselines.captureIfAbsent(e.slug(), TechBaseline.REASON_APPLY);
             if (existed) {
                 updated++;
             } else {

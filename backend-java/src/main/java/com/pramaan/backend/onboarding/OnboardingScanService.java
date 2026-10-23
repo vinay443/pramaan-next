@@ -9,6 +9,8 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Starts and polls onboarding scans (the staged-progress-modal backend). */
 @Service
@@ -34,9 +36,25 @@ public class OnboardingScanService {
                 req.frameworks(), req.sources(), clock.instant());
         scans.save(scan);
         if (dispatch) {
-            executor.executeAsync(scan.getId(), req);
+            // The async executor reads the scan row in its own transaction, so it may only start once this one has
+            // committed. Inside a larger transaction (e.g. completing a technology re-onboarding) a direct call ran
+            // before the commit and failed with NoSuchElementException.
+            runAfterCommit(() -> executor.executeAsync(scan.getId(), req));
         }
         return ScanView.from(scan);
+    }
+
+    private static void runAfterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
     }
 
     @Transactional(readOnly = true)

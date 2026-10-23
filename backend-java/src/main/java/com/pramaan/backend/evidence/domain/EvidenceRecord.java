@@ -79,6 +79,10 @@ public class EvidenceRecord {
     @Column(name = "lifecycle_note", length = 2000)
     private String lifecycleNote;
 
+    /** Set when any version failed integrity verification (MISMATCH); a flag for people, nothing is auto-corrected. */
+    @Column(name = "integrity_flagged", nullable = false)
+    private boolean integrityFlagged = false;
+
     @OneToMany(mappedBy = "record", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("versionNumber ASC")
     private List<EvidenceVersion> versions = new ArrayList<>();
@@ -145,6 +149,9 @@ public class EvidenceRecord {
             }
         });
     }
+
+    public boolean isIntegrityFlagged() { return integrityFlagged; }
+    public void setIntegrityFlagged(boolean v) { this.integrityFlagged = v; }
 
     public UUID getId() { return id; }
     public String getEvidenceKey() { return evidenceKey; }

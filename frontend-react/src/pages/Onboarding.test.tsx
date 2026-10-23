@@ -11,7 +11,9 @@ describe('Onboarding (UC12)', () => {
     expect(screen.getAllByText(/SHAREPOINT/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/SERVICENOW/).length).toBeGreaterThan(0)
 
-    // all apps start onboarded — nothing left to pick in the "not yet onboarded" picker
-    expect(screen.getByText('Every catalogued application is onboarded.')).toBeInTheDocument()
+    // all apps start onboarded — every catalogue row is ONBOARDED and none offers a per-row "Onboard" button
+    expect(screen.getAllByText('ONBOARDED').length).toBeGreaterThan(0)
+    expect(screen.queryByText('NOT ONBOARDED')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Onboard' })).not.toBeInTheDocument()
   })
 })

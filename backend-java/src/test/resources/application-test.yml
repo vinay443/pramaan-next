@@ -24,6 +24,11 @@ pramaan:
     mock-enabled: true
   onboarding-scan:
     dispatch: false
+  # simulated SharePoint library for the tests (5 sample files); never seeded or written by the app here
+  sharepoint:
+    mock:
+      root: src/test/resources/sharepoint-library
+      seed-enabled: false
   scheduler:
     auto-enabled: false
     jobs-tick: false

@@ -14,6 +14,9 @@ public interface EvidenceRecordRepository
 
     Optional<EvidenceRecord> findByEvidenceKey(String evidenceKey);
 
+    /** RC validation: every evidence record collected for a reusable control, whatever its source. */
+    List<EvidenceRecord> findByControlId(String controlId);
+
     /** Cheap change marker for derived-result caches: moves on every ingest, new version and lifecycle change. */
     @Query("select max(r.updatedAt) from EvidenceRecord r")
     java.time.Instant maxUpdatedAt();
@@ -27,6 +30,10 @@ public interface EvidenceRecordRepository
     List<String> titlesWithPrefix(@org.springframework.data.repository.query.Param("slug") String slug,
                                   @org.springframework.data.repository.query.Param("excludeId") UUID excludeId,
                                   @org.springframework.data.repository.query.Param("pattern") String pattern);
+
+    /** Evidence query: the source systems that actually hold evidence (recognised as source names in questions). */
+    @Query("select distinct r.sourceSystem from EvidenceRecord r")
+    List<String> distinctSourceSystems();
 
     long countByLifecycleState(EvidenceLifecycleState state);
 

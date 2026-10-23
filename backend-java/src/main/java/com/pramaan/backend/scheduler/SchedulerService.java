@@ -115,10 +115,12 @@ public class SchedulerService {
         if (previous.getStatus() == Status.RUNNING || previous.getStatus() == Status.PENDING) {
             throw ApiException.conflict("run " + runId + " is still " + previous.getStatus());
         }
+        // re-collect only the sources that failed; when the run recorded no per-source failure, retry all of them
+        List<String> failedSources = failedSources(previous);
         return trigger(new SchedulerDtos.RunRequest(
                 splitList(previous.getApplications()),
                 splitList(previous.getFrameworks()),
-                splitList(previous.getSources()),
+                failedSources.isEmpty() ? splitList(previous.getSources()) : failedSources,
                 previous.getRequestedBy()), Trigger.MANUAL, null, previous, actor);
     }
 
@@ -143,6 +145,24 @@ public class SchedulerService {
 
     private RunView view(SchedulerRun r) {
         return RunView.from(r, slaSeconds);
+    }
+
+    /** Sources of the run whose summary shows a connectivity failure or at least one failed item. */
+    static List<String> failedSources(SchedulerRun run) {
+        java.util.regex.Pattern failedCount = java.util.regex.Pattern.compile("failed=([0-9]+)");
+        List<String> out = new java.util.ArrayList<>();
+        for (String source : splitList(run.getSources())) {
+            String summary = run.getSourceSummary().get(source);
+            if (summary == null) {
+                continue;
+            }
+            var m = failedCount.matcher(summary);
+            boolean itemsFailed = m.find() && Integer.parseInt(m.group(1)) > 0;
+            if (summary.contains("connectivity=FAILED") || itemsFailed) {
+                out.add(source);
+            }
+        }
+        return out;
     }
 
     private static List<String> splitList(String csv) {

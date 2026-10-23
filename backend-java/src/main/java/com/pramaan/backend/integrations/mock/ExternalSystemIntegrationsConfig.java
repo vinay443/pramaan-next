@@ -2,7 +2,13 @@ package com.pramaan.backend.integrations.mock;
 
 import com.pramaan.backend.config.PramaanProperties;
 import com.pramaan.backend.config.PramaanProperties.Integrations.Endpoint;
+import com.pramaan.backend.application.ApplicationRepository;
+import com.pramaan.backend.evidence.BulkUploadService;
 import com.pramaan.backend.integrations.EnterpriseIntegration;
+import com.pramaan.backend.integrations.sharepoint.SharePointIntegration;
+import com.pramaan.backend.integrations.sharepoint.SharePointLibraryClient;
+import com.pramaan.backend.rc.RcCatalogue;
+import org.springframework.beans.factory.annotation.Value;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -12,7 +18,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Use Case 15 — SharePoint and ServiceNow evidence sources. Deterministic mock
+ * SharePoint (folder-driven library) and ServiceNow (deterministic mock) evidence sources. Mock
  * implementations (the {@code mock} flag is on by default and no credentials are
  * read or stored — only a secret-free base URL from {@code pramaan.integrations.*}).
  * They register as scheduler sources {@code SHAREPOINT} / {@code SERVICENOW} and
@@ -27,25 +33,20 @@ class ExternalSystemIntegrationsConfig {
 
     private static final Logger log = LoggerFactory.getLogger(ExternalSystemIntegrationsConfig.class);
 
+    /**
+     * SHAREPOINT is folder-driven (see {@link SharePointIntegration}); same bean/source name as before. The library
+     * is simulated, so everything it yields is labelled mock.
+     */
     @Bean
-    EnterpriseIntegration sharePointIntegration(PramaanProperties props) {
+    EnterpriseIntegration sharePointIntegration(PramaanProperties props, SharePointLibraryClient library,
+                                                ApplicationRepository applications, RcCatalogue rcs,
+                                                BulkUploadService bulkValidation,
+                                                @Value("${pramaan.sharepoint.folder:}") String folder) {
         Endpoint cfg = props.integrations().sharepointOrDefault();
         String baseUrl = cfg.baseUrlOrDefault("https://contoso.sharepoint.com/sites/compliance");
-        log.info("SharePoint integration: mock={} site={}", cfg.mockOrDefault(), baseUrl);
-        return new AbstractMockIntegration() {
-            @Override public String sourceSystem() { return "SHAREPOINT"; }
-            @Override public boolean mock() { return cfg.mockOrDefault(); }
-            @Override protected Map<String, String> extraMetadata() {
-                return Map.of("system", "sharepoint", "system.baseUrl", baseUrl, "system.mode",
-                        cfg.mockOrDefault() ? "mock" : "live");
-            }
-            @Override protected List<String[]> catalog() {
-                return List.of(
-                        new String[]{"ITDRM", "ITDRM-C7", "policy_document"},
-                        new String[]{"DPSC", "DPSC-C17", "governance_pack"},
-                        new String[]{"PCI_DSS", "PCI-C12", "security_policy"});
-            }
-        };
+        log.info("SharePoint integration: mode={} mock={} site={} folder={}", library.mode(), cfg.mockOrDefault(),
+                baseUrl, folder.isBlank() ? "(library root)" : folder);
+        return new SharePointIntegration(library, applications, rcs, bulkValidation, folder, baseUrl);
     }
 
     @Bean

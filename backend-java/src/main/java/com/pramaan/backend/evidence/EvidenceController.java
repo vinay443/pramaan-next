@@ -42,9 +42,12 @@ public class EvidenceController {
     private final EvidenceQueryService queries;
     private final EvidenceLifecycleService lifecycle;
     private final BulkUploadService bulkUploads;
+    private final IntegrityVerificationService integrity;
 
     public EvidenceController(EvidenceIngestionService ingestion, EvidenceQueryService queries,
-                              EvidenceLifecycleService lifecycle, BulkUploadService bulkUploads) {
+                              EvidenceLifecycleService lifecycle, BulkUploadService bulkUploads,
+                              IntegrityVerificationService integrity) {
+        this.integrity = integrity;
         this.bulkUploads = bulkUploads;
         this.ingestion = ingestion;
         this.queries = queries;
@@ -100,6 +103,7 @@ public class EvidenceController {
             @RequestParam(required = false) String environment,
             @RequestParam(required = false) String retryOfBatchId,
             @RequestParam(required = false) String checksums,
+            @RequestParam(required = false) String collectionCycle,
             @RequestHeader(value = "X-Pramaan-User", required = false) String user,
             @RequestParam(value = "files", required = false) List<MultipartFile> files) {
         List<BulkUploadService.UploadedFile> parts = new ArrayList<>();
@@ -113,7 +117,7 @@ public class EvidenceController {
         }
         String uploader = collectedBy != null && !collectedBy.isBlank() ? collectedBy : user;
         return bulkUploads.upload(new BulkUploadService.BatchMeta(applicationSlug, framework, controlId, sourceSystem,
-                technology, environment, uploader, retryOfBatchId, parseChecksums(checksums)), parts);
+                technology, environment, uploader, retryOfBatchId, parseChecksums(checksums), collectionCycle), parts);
     }
 
     private Map<String, String> parseChecksums(String json) {
@@ -236,6 +240,21 @@ public class EvidenceController {
     public IntegrityReport verify(@PathVariable UUID id,
                                   @RequestParam(required = false) Integer version) {
         return queries.verify(id, version);
+    }
+
+    /** Persisted integrity verification of one version: state, time and actor are stored; content and hash never change. */
+    @PostMapping("/{id}/integrity/verify")
+    public IntegrityVerificationService.Verification verifyIntegrity(
+            @PathVariable UUID id, @RequestParam(required = false) Integer version,
+            @RequestHeader(value = "X-Pramaan-User", required = false) String user) {
+        return integrity.verify(id, version, user);
+    }
+
+    /** Bounded verification of the current version of every record; one run at a time (409 otherwise). */
+    @PostMapping("/integrity/verify-all")
+    public IntegrityVerificationService.VerifyAllResult verifyAllIntegrity(
+            @RequestHeader(value = "X-Pramaan-User", required = false) String user) {
+        return integrity.verifyAll(user);
     }
 
     // ---- UC03 — associate held evidence with an additional framework (reuse) ----

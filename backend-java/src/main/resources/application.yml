@@ -171,6 +171,32 @@ pramaan:
     stale-after-days: 90
     # Run SLA: request -> finish, in seconds (queue wait + execution). Reported per run as slaStatus.
     sla-seconds: ${PRAMAAN_SCHEDULER_SLA_SECONDS:60}
+  # SharePoint evidence source (source name SHAREPOINT, evidence labelled SHAREPOINT_MOCK). mode FOLDER reads a local
+  # directory that stands in for the library; GRAPH is a documented extension point and reports "not configured".
+  # Never put credentials here: a future GRAPH mode would read secrets from environment variables only.
+  sharepoint:
+    mode: ${PRAMAAN_SHAREPOINT_MODE:FOLDER}
+    mock:
+      root: ${PRAMAAN_SHAREPOINT_MOCK_ROOT:./data/sharepoint-library}
+      # write the 5 demo files into the folder at startup (FOLDER mode + sharepoint mock only; never overwrites)
+      seed-enabled: ${PRAMAAN_SHAREPOINT_MOCK_SEED:true}
+    # folder inside the library to scan (blank = the whole library)
+    folder: ${PRAMAAN_SHAREPOINT_FOLDER:}
+    # periodic collection through the scheduler; off by default, set per environment
+    enabled: ${PRAMAAN_SHAREPOINT_SCHEDULER_ENABLED:false}
+    interval: ${PRAMAAN_SHAREPOINT_SCHEDULER_INTERVAL:PT15M}
+  # Demo reusable controls (RC): idempotent seeding of frameworks / RCs / DEMO mappings on startup.
+  rc:
+    seed-enabled: ${PRAMAAN_RC_SEED:true}
+  # Demo mock evidence for the reusable controls (DEMO / MOCK - NOT PRODUCTION EVIDENCE). Runs through the normal
+  # scheduler -> ingestion path as source RC_DEMO_MOCK. Off by default; start a run with POST /api/v1/demo-evidence/runs.
+  demo:
+    evidence:
+      scheduler:
+        enabled: ${PRAMAAN_DEMO_EVIDENCE_SCHEDULER_ENABLED:false}
+        # ISO-8601 duration between runs (fixed delay, so runs never stack)
+        interval: ${PRAMAAN_DEMO_EVIDENCE_SCHEDULER_INTERVAL:PT15M}
+        applications: net-banking,mobile-banking,payments
   bulk-upload:
     # TEST-ONLY: a file whose name contains this text fails once with PROCESSING_ERROR (outage simulation for the
     # UC02 retry flow). Must stay empty (= off) in every real deployment; set it only via a test property or a manual

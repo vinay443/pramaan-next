@@ -24,6 +24,8 @@ import { useDataSource } from '../hooks/useDataSource'
 import { AutomatedCollectionSection, DashboardFilterBar, repositoryQuery } from '../components/DashboardKpiPanel'
 import { useControlResultsSummary } from '../hooks/useControlResultsSummary'
 import { useCompletenessSummary } from '../hooks/useCompletenessSummary'
+import { RcDashboardPanel } from '../components/RcDashboardPanel'
+import { IntegritySummaryLine, IntegrityStatesPanel } from '../components/IntegrityStatesPanel'
 import { DataTable, ErrorNote, LineChart, Loading, Section, StatCard, StatusPill, WidgetError } from '../components/ui'
 import { getPersonaCode } from './PersonaLogin'
 import type { DashboardFilterParams, EvidenceDashboard, EvidenceView, LifecycleStateCounts } from '../api/types'
@@ -204,12 +206,7 @@ export function Dashboard() {
       <Section title="Hash integrity">
         {integrity ? (
           <>
-            <p>
-              <StatusPill status={integrityTone} />{' '}
-              {integrity.intact}/{integrity.checked} current versions verified intact
-              {integrity.mismatch > 0 ? `, ${integrity.mismatch} mismatch` : ''}
-              {integrity.missingObject > 0 ? `, ${integrity.missingObject} missing from store` : ''}.
-            </p>
+            <IntegritySummaryLine integrity={integrity} states={d?.integrityStates} tone={integrityTone} />
             <div className="stat-grid">
               <StatCard label="Intact" value={integrity.intact} />
               <StatCard label="Mismatch" value={integrity.mismatch} />
@@ -218,6 +215,7 @@ export function Dashboard() {
             </div>
           </>
         ) : null}
+        <IntegrityStatesPanel states={d?.integrityStates} onVerified={board.reload} />
       </Section>
 
       <Section title="Freshness">
@@ -243,6 +241,8 @@ export function Dashboard() {
           />
         ) : null}
       </Section>
+
+      <RcDashboardPanel />
 
       <Section title="Recent scheduler runs" actions={<Link to="/scheduler">Open scheduler →</Link>}>
         {runs.loading ? <Loading what="runs" /> : null}
@@ -909,12 +909,7 @@ function AuditorDashboard({
           <Section title="Hash integrity">
             {integrity ? (
               <>
-                <p>
-                  <StatusPill status={integrityTone} />{' '}
-                  {integrity.intact}/{integrity.checked} current versions verified intact
-                  {integrity.mismatch > 0 ? `, ${integrity.mismatch} mismatch` : ''}
-                  {integrity.missingObject > 0 ? `, ${integrity.missingObject} missing from store` : ''}.
-                </p>
+                <IntegritySummaryLine integrity={integrity} states={d?.integrityStates} tone={integrityTone} />
                 <div className="stat-grid">
                   <StatCard label="Intact" value={integrity.intact} />
                   <StatCard label="Mismatch" value={integrity.mismatch} />
@@ -923,6 +918,7 @@ function AuditorDashboard({
                 </div>
               </>
             ) : null}
+            <IntegrityStatesPanel states={d?.integrityStates} onVerified={board.reload} />
           </Section>
 
           <Section title="Freshness">
@@ -937,6 +933,8 @@ function AuditorDashboard({
           </Section>
         </div>
       ) : null}
+
+      {tab === 'Overview' ? <RcDashboardPanel /> : null}
 
       {tab === 'Control & Compliance' ? (
         <div className="dash-tab-panel dash-grid-2">
@@ -1759,12 +1757,7 @@ function AdminDashboard({
             <Section title="Hash integrity">
               {integrity ? (
                 <>
-                  <p>
-                    <StatusPill status={integrityTone} />{' '}
-                    {integrity.intact}/{integrity.checked} current versions verified intact
-                    {integrity.mismatch > 0 ? `, ${integrity.mismatch} mismatch` : ''}
-                    {integrity.missingObject > 0 ? `, ${integrity.missingObject} missing from store` : ''}.
-                  </p>
+                  <IntegritySummaryLine integrity={integrity} states={d?.integrityStates} tone={integrityTone} />
                   <div className="stat-grid">
                     <StatCard label="Intact" value={integrity.intact} />
                     <StatCard label="Mismatch" value={integrity.mismatch} />
@@ -1773,6 +1766,7 @@ function AdminDashboard({
                   </div>
                 </>
               ) : null}
+              <IntegrityStatesPanel states={d?.integrityStates} onVerified={board.reload} />
             </Section>
 
             <Section title="Freshness">
@@ -1786,6 +1780,7 @@ function AdminDashboard({
               ) : null}
             </Section>
           </div>
+          <RcDashboardPanel />
         </div>
       ) : null}
 

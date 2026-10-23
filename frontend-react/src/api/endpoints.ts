@@ -44,6 +44,15 @@ import type {
   ControlReuseResult,
   DeterministicQueryResult,
   EvidenceDashboard,
+  RcDashboard,
+  EvidenceQueryAnswer,
+  EvidenceQueryExample,
+  IntegrityVerification,
+  IntegrityVerifyAll,
+  TechBaselineView,
+  DriftEventView,
+  DriftCheckSummary,
+  RcDashboardFilters,
   EvaluationSummary,
   EvidenceQueryParams,
   EvidenceSummary,
@@ -394,6 +403,66 @@ export function getEvidenceDashboard(): Promise<EvidenceDashboard> {
     () => apiFetch<EvidenceDashboard>('/api/v1/evidence/dashboard'),
     () => mock.mockEvidenceDashboard(),
   )
+}
+
+/** Reusable-control rows of the Evidence Dashboard (DEMO / MOCK data); empty when the backend is unreachable. */
+export function getRcDashboard(filters: RcDashboardFilters): Promise<RcDashboard> {
+  return widgetCall(
+    () => apiFetch<RcDashboard>(`/api/v1/evidence/dashboard/reusable-controls${buildQuery(filters as Record<string, unknown>)}`),
+    () => ({
+      total: 0, rows: [], applications: [], frameworks: [], reusableControls: [], statuses: [],
+      mock: true, productionEvidence: false, demoLabel: "DEMO / MOCK – NOT PRODUCTION EVIDENCE", mappingLabel: "",
+    }),
+  )
+}
+
+// ---- application technology baseline + drift (DEMO / MOCK profile source) ------------------------------------
+
+const TECH_PROFILE = "/api/v1/tech-profile"
+const emptyCheck: DriftCheckSummary = {
+  checked: 0, eventsCreated: 0, alreadyOpen: 0, noDrift: 0, skipped: 0, results: [], mock: true,
+  demoLabel: "DEMO / MOCK – NOT PRODUCTION DATA",
+}
+
+export function listTechBaselines(): Promise<TechBaselineView[]> {
+  return widgetCall(() => apiFetch<TechBaselineView[]>(`${TECH_PROFILE}/baselines`), () => [])
+}
+
+export function listDriftEvents(): Promise<DriftEventView[]> {
+  return widgetCall(() => apiFetch<DriftEventView[]>(`${TECH_PROFILE}/drift/events`), () => [])
+}
+
+export function runDriftCheck(application?: string): Promise<DriftCheckSummary> {
+  return withFallback(
+    () => apiFetch<DriftCheckSummary>(`${TECH_PROFILE}/drift/check${buildQuery({ application })}`, { method: "POST" }),
+    () => emptyCheck,
+  )
+}
+
+export type DriftAction = "plan" | "complete" | "dismiss"
+
+/** plan / complete re-onboarding, or dismiss, a drift event. Always a user action; nothing re-onboards on its own. */
+export function actOnDriftEvent(id: string, action: DriftAction): Promise<DriftEventView> {
+  const path = action === "dismiss" ? "dismiss" : `reonboarding/${action}`
+  return apiFetch<DriftEventView>(`${TECH_PROFILE}/drift/events/${encodeURIComponent(id)}/${path}`, { method: "POST" })
+}
+
+/** Recompute SHA-256 from the stored content, persist the result and (on a mismatch) flag the record. Never edits content or hash. */
+export function verifyEvidenceIntegrity(id: string): Promise<IntegrityVerification> {
+  return apiFetch<IntegrityVerification>(`/api/v1/evidence/${encodeURIComponent(id)}/integrity/verify`, { method: "POST" })
+}
+
+export function verifyAllEvidenceIntegrity(): Promise<IntegrityVerifyAll> {
+  return apiFetch<IntegrityVerifyAll>("/api/v1/evidence/integrity/verify-all", { method: "POST" })
+}
+
+/** Governed, read-only question over persisted ECS data. No mock fallback: an answer is only ever real data. */
+export function askEvidenceQuestion(question: string): Promise<EvidenceQueryAnswer> {
+  return apiFetch<EvidenceQueryAnswer>('/api/v1/evidence-query/ask', { method: 'POST', body: { question } })
+}
+
+export function listEvidenceQueryExamples(): Promise<EvidenceQueryExample[]> {
+  return widgetCall(() => apiFetch<EvidenceQueryExample[]>('/api/v1/evidence-query/examples'), () => [])
 }
 
 export function listEvidence(params: EvidenceQueryParams): Promise<Page<EvidenceView>> {

@@ -19,6 +19,28 @@ public interface EnterpriseIntegration {
 
     List<CollectedEvidence> collect(CollectionRequest request);
 
+    /**
+     * Whether the scheduler rejects items outside the 133-control xlsx bank catalogue (default). A source whose
+     * controls are not xlsx controls (the demo reusable-control collector) opts out; the evidence still goes
+     * through the same ingestion path (SHA-256 dedup, immutable versions, naming/tagging).
+     */
+    default boolean catalogGuarded() {
+        return true;
+    }
+
+    /**
+     * Items the source saw but did not ingest (e.g. files rejected for their name or content), each a one-line
+     * reason. Called once per source per run; the scheduler records them in that source's run summary.
+     */
+    default List<String> sourceNotes(List<String> applicationSlugs) {
+        return List.of();
+    }
+
+    /** Exact framework set to tag an item with, or null to resolve it from the control catalogue as usual. */
+    default List<String> frameworkOverride(CollectedEvidence item) {
+        return null;
+    }
+
     record CollectionRequest(String applicationSlug, List<String> frameworks, Instant asOf) {}
 
     record CollectedEvidence(

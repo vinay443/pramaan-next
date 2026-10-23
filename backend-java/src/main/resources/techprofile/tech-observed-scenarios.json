@@ -1,0 +1,36 @@
+{
+  "note": "DEMO / MOCK - NOT PRODUCTION DATA. Observed technology profiles read by the TECH_PROFILE_MOCK source (extension point for a future CMDB feed). application slug -> environment -> observed profile. Versions are synthetic DEMO-x strings, not claims about real systems. The environment key matches the onboarding profile environment (default PROD).",
+  "applications": {
+    "net-banking": {
+      "PROD": {
+        "components": [
+          { "name": "Java",   "version": "DEMO-1.0" },
+          { "name": "Oracle", "version": "DEMO-1.0" },
+          { "name": "NGINX",  "version": "DEMO-1.0" }
+        ],
+        "platform": {}
+      }
+    },
+    "mobile-banking": {
+      "PROD": {
+        "components": [
+          { "name": "Kotlin",     "version": "DEMO-1.0" },
+          { "name": "PostgreSQL", "version": "DEMO-1.0" },
+          { "name": "Kubernetes", "version": "DEMO-1.0" },
+          { "name": "RabbitMQ",   "version": "DEMO-1.0" }
+        ],
+        "platform": {}
+      }
+    },
+    "payments": {
+      "PROD": {
+        "components": [
+          { "name": "Go",         "version": "DEMO-1.0" },
+          { "name": "PostgreSQL", "version": "DEMO-2.0" },
+          { "name": "Redis",      "version": "DEMO-1.0" }
+        ],
+        "platform": {}
+      }
+    }
+  }
+}

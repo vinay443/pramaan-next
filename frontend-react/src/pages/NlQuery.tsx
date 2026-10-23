@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { askNlQuery, listApplications } from '../api/endpoints'
 import type { NlQueryResult } from '../api/types'
 import { useAsync } from '../hooks/useAsync'
+import { EvidenceAskPanel } from '../components/EvidenceAskPanel'
 import { ErrorNote, JsonBlock, Section, StatusPill } from '../components/ui'
 
 const EXAMPLES = [
@@ -41,6 +42,8 @@ export function NlQuery() {
         Ask about the evidence repository in plain English. Routing is deterministic; the model only phrases
         the answer. Backed by <code>POST /api/v1/insight/nl-query</code>.
       </p>
+
+      <EvidenceAskPanel />
 
       <Section
         title="Ask"

@@ -496,6 +496,7 @@ paths:
                 environment: { type: string, description: "optional (PROD, UAT, DR, DEV …); stored as the environment tag" }
                 retryOfBatchId: { type: string, format: uuid, description: "optional; the BULK batch whose failed files are being re-submitted" }
                 checksums: { type: string, description: 'optional JSON object {"file.pdf":"<sha256 hex>"}; a file whose received bytes hash differently is REJECTED (INTEGRITY_MISMATCH)' }
+                collectionCycle: { type: string, description: "optional cycle label (1-40 of letters, digits, '.', '_', '-'); default is the upload month YYYY-MM. Stored as collectionCycle in the version metadata." }
                 files:
                   type: array
                   items: { type: string, format: binary }
@@ -510,6 +511,208 @@ paths:
       summary: Consolidated evidence dashboard + repository-wide SHA-256 integrity check
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/EvidenceDashboard" } } } }
+
+  /api/v1/evidence/dashboard/reusable-controls:
+    get:
+      tags: [reusable-controls]
+      summary: Evidence Dashboard rows per reusable control (DEMO / MOCK - NOT PRODUCTION EVIDENCE)
+      description: Persisted evidence plus persisted system assessments only. implementationStatus is the system assessment; auditorStatus is the evidence lifecycle state and is never set by the assessment.
+      parameters:
+        - { name: application, in: query, schema: { type: string } }
+        - { name: framework, in: query, schema: { type: string } }
+        - { name: rcId, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [IMPLEMENTED, NOT_IMPLEMENTED, INSUFFICIENT_EVIDENCE, UNABLE_TO_DETERMINE] } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RcDashboard" } } } }
+
+  /api/v1/frameworks:
+    get:
+      tags: [reusable-controls]
+      summary: The seven framework codes (labels only) with their DEMO mapping counts
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/FrameworkView" } } } } }
+
+  /api/v1/frameworks/{code}/reusable-controls:
+    get:
+      tags: [reusable-controls]
+      summary: Reusable controls mapped to a framework (DEMO mappings)
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ReusableControlView" } } } } }
+        "404": { description: Unknown framework }
+
+  /api/v1/reusable-controls:
+    get:
+      tags: [reusable-controls]
+      summary: Reusable controls with DEMO mappings and evidence requirements
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ReusableControlView" } } } } }
+
+  /api/v1/reusable-controls/{rcId}:
+    get:
+      tags: [reusable-controls]
+      summary: One reusable control
+      parameters:
+        - { name: rcId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ReusableControlView" } } } }
+        "404": { description: Unknown reusable control }
+
+  /api/v1/rc-assessments:
+    get:
+      tags: [reusable-controls]
+      summary: Deterministic system assessment per application and reusable control (never an auditor decision)
+      parameters:
+        - { name: application, in: query, schema: { type: string } }
+        - { name: rcId, in: query, schema: { type: string } }
+        - { name: result, in: query, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/RcAssessmentView" } } } } }
+
+  /api/v1/rc-assessments/summary:
+    get:
+      tags: [reusable-controls]
+      summary: Assessment result counts per application
+      responses:
+        "200": { description: OK }
+
+  /api/v1/rc-assessments/evaluate:
+    post:
+      tags: [reusable-controls]
+      summary: Deterministically re-evaluate stored RC evidence (creates no evidence)
+      responses:
+        "200": { description: OK }
+
+  /api/v1/demo-evidence/runs:
+    post:
+      tags: [reusable-controls]
+      summary: Start a demo mock-evidence run through the scheduler (source RC_DEMO_MOCK)
+      responses:
+        "202": { description: Accepted - a normal scheduler run, see /api/v1/scheduler/runs/{runId} }
+        "409": { description: RUN_IN_PROGRESS - a demo run is already queued or running }
+
+  /api/v1/demo-evidence/status:
+    get:
+      tags: [reusable-controls]
+      summary: Demo scheduler configuration (enabled, interval) and the last demo run
+      responses:
+        "200": { description: OK }
+
+  /api/v1/evidence-query/ask:
+    post:
+      tags: [evidence-query]
+      summary: Ask a governed, read-only question over persisted ECS data
+      description: |
+        The question is matched to a catalogue intent by rules (no model); the intent runs a fixed, parameterised read of
+        persisted evidence, reusable-control mappings and assessments, and lifecycle / integrity state. It never runs
+        predefined queries, collectors, shell or SQL, and never changes anything. Any known persona (X-Pramaan-Role) may
+        ask; a missing or unknown role is 403. The question and the chosen intent (never the answer) are recorded as an
+        EVIDENCE_QUERY security event. An unsupported, ambiguous or unrecognised-name question returns supported=false
+        with the closest intents and examples; nothing is guessed.
+      parameters:
+        - $ref: "#/components/parameters/PramaanRole"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: { type: string, maxLength: 500 }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/EvidenceQueryAnswer" } } } }
+        "400": { description: Missing or over-long question }
+        "403": { description: Unknown or missing role }
+
+  /api/v1/evidence-query/examples:
+    get:
+      tags: [evidence-query]
+      summary: Curated example questions, one list entry per example of each supported question type
+      parameters:
+        - $ref: "#/components/parameters/PramaanRole"
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object, properties: { intent: { type: string }, title: { type: string }, question: { type: string } } } } } } }
+
+  /api/v1/tech-profile/baselines:
+    get:
+      tags: [tech-profile]
+      summary: Technology baselines (versioned per application + environment); backfills v1 for applications that have none
+      parameters:
+        - { name: application, in: query, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/TechBaselineView" } } } } }
+
+  /api/v1/tech-profile/baselines/{application}/latest:
+    get:
+      tags: [tech-profile]
+      summary: Latest baseline version per environment of one application
+      parameters:
+        - { name: application, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/TechBaselineView" } } } } }
+        "404": { description: No baseline for the application }
+
+  /api/v1/tech-profile/drift/check:
+    post:
+      tags: [tech-profile]
+      summary: Compare observed (DEMO / MOCK TECH_PROFILE_MOCK) vs latest baseline; one application or all active ones
+      description: Idempotent - the same diff against the same baseline version never creates a second drift event (outcome ALREADY_OPEN).
+      parameters:
+        - { name: application, in: query, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/DriftCheckSummary" } } } }
+
+  /api/v1/tech-profile/drift/events:
+    get:
+      tags: [tech-profile]
+      summary: Drift events, newest first
+      parameters:
+        - { name: application, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [DETECTED, IMPACT_ASSESSED, REONBOARDING_PLANNED, REONBOARDING_COMPLETED, DISMISSED] } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/DriftEventView" } } } } }
+
+  /api/v1/tech-profile/drift/events/{id}:
+    get:
+      tags: [tech-profile]
+      summary: One drift event with items, impact and plan
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/DriftEventView" } } } }
+        "404": { description: Unknown drift event }
+
+  /api/v1/tech-profile/drift/events/{id}/reonboarding/plan:
+    post:
+      tags: [tech-profile]
+      summary: Plan the re-onboarding (PARTIAL scoped to the frameworks of the revalidated RCs, FULL unscoped)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/DriftEventView" } } } }
+        "409": { description: Event is not in a state that can be planned }
+
+  /api/v1/tech-profile/drift/events/{id}/reonboarding/complete:
+    post:
+      tags: [tech-profile]
+      summary: Run the planned re-onboarding through the existing onboarding scan, write baseline N+1 and close the event
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/DriftEventView" } } } }
+        "409": { description: Re-onboarding is not planned }
+
+  /api/v1/tech-profile/drift/events/{id}/dismiss:
+    post:
+      tags: [tech-profile]
+      summary: Dismiss an open drift event (baseline unchanged)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/DriftEventView" } } } }
+        "409": { description: Event is already closed }
 
   /api/v1/evidence:
     get:
@@ -665,6 +868,27 @@ paths:
       summary: Recompute SHA-256 from the object store and compare
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/IntegrityReport" } } } }
+
+  /api/v1/evidence/{id}/integrity/verify:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: version, in: query, required: false, schema: { type: integer } }
+    post:
+      tags: [evidence]
+      summary: Verify one version and persist the result (state, time, actor)
+      description: Recomputes SHA-256 from the stored content. A MISMATCH records an INTEGRITY_MISMATCH security event and flags the record. Content and the recorded hash are never changed.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/IntegrityVerification" } } } }
+        "404": { description: Unknown evidence or version }
+
+  /api/v1/evidence/integrity/verify-all:
+    post:
+      tags: [evidence]
+      summary: Verify the current version of up to pramaan.integrity.verify-all-limit records (default 500)
+      description: One run at a time; a second call while one is running returns 409.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/IntegrityVerifyAll" } } } }
+        "409": { description: A verification of all evidence is already running }
 
   /api/v1/evidence/query/{name}:
     parameters:
@@ -1160,6 +1384,265 @@ components:
           schema: { $ref: "#/components/schemas/ErrorBody" }
 
   schemas:
+    EvidenceQueryAnswer:
+      type: object
+      properties:
+        question: { type: string }
+        supported: { type: boolean }
+        intent:
+          type: string
+          nullable: true
+          enum: [COMMON_RCS_BETWEEN_FRAMEWORKS, INTEGRITY_ISSUES, CONTROLS_BY_AUDITOR_STATUS, CONTROLS_BY_STATUS, MISSING_EVIDENCE, EVIDENCE_BY_APP_FRAMEWORK, EVIDENCE_BY_FRAMEWORK_PERIOD]
+        intentTitle: { type: string, nullable: true }
+        slots: { type: object, additionalProperties: true, description: "Extracted values: application, environment, framework, frameworkPair, rc, implementationStatus, auditorStatus, source, integrityState, period." }
+        answer: { type: string, description: "A template over the rows found; never free-text generated facts." }
+        total: { type: integer }
+        truncated: { type: boolean, description: "True when total exceeds pramaan.evidence-query.max-rows (default 50)." }
+        rows:
+          type: array
+          items:
+            type: object
+            description: Traceability row. Gap and mapping rows have no evidence id; their note says why.
+            properties:
+              evidenceId: { type: string, format: uuid, nullable: true }
+              version: { type: integer, nullable: true }
+              application: { type: string, nullable: true }
+              environment: { type: string, nullable: true }
+              rcId: { type: string, nullable: true }
+              rcName: { type: string, nullable: true }
+              frameworks: { type: array, items: { type: string } }
+              source: { type: string, nullable: true }
+              collectedAt: { type: string, format: date-time, nullable: true }
+              sha256: { type: string, nullable: true }
+              implementationStatus: { type: string, enum: [IMPLEMENTED, NOT_IMPLEMENTED, INSUFFICIENT_EVIDENCE, UNABLE_TO_DETERMINE], nullable: true }
+              auditorStatus: { type: string, nullable: true }
+              integrityState: { type: string, nullable: true }
+              mock: { type: boolean }
+              productionEvidence: { type: boolean }
+              mappingLabel: { type: string, nullable: true, description: "Set when the framework mapping is a DEMO mapping." }
+              note: { type: string, nullable: true }
+        unknownNames: { type: array, items: { type: string }, description: "Names in the question that match no application, framework, reusable control or source." }
+        closestIntents:
+          type: array
+          items: { type: object, properties: { intent: { type: string }, title: { type: string }, missingSlots: { type: array, items: { type: string } }, examples: { type: array, items: { type: string } } } }
+        exampleQuestions: { type: array, items: { type: string } }
+        note: { type: string }
+        readOnly: { type: boolean }
+        demoLabel: { type: string }
+
+    TechComponent:
+      type: object
+      properties:
+        name: { type: string }
+        version: { type: string, example: DEMO-1.0 }
+        role: { type: string, description: "DATABASE, OS, MIDDLEWARE, WEB_SERVER, PLATFORM, CICD or RUNTIME" }
+
+    TechBaselineView:
+      type: object
+      description: DEMO / MOCK - NOT PRODUCTION DATA. Versions are placeholders (onboarding records technology names only).
+      properties:
+        id: { type: string, format: uuid }
+        applicationSlug: { type: string }
+        environment: { type: string }
+        version: { type: integer }
+        components: { type: array, items: { $ref: "#/components/schemas/TechComponent" } }
+        platform: { type: object, additionalProperties: { type: string } }
+        source: { type: string }
+        reason: { type: string, enum: [BACKFILL, APPLY, REONBOARDING] }
+        capturedAt: { type: string, format: date-time }
+        mock: { type: boolean }
+        demoLabel: { type: string }
+
+    DriftEventView:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        applicationSlug: { type: string }
+        environment: { type: string }
+        baselineVersion: { type: integer }
+        status: { type: string, enum: [DETECTED, IMPACT_ASSESSED, REONBOARDING_PLANNED, REONBOARDING_COMPLETED, DISMISSED] }
+        recommendation: { type: string, enum: [PARTIAL, FULL], nullable: true }
+        diffHash: { type: string }
+        source: { type: string, example: TECH_PROFILE_MOCK }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              type: { type: string, enum: [TECH_ADDED, TECH_REMOVED, VERSION_CHANGED, PLATFORM_CHANGED] }
+              technology: { type: string }
+              role: { type: string, nullable: true }
+              from: { type: string, nullable: true }
+              to: { type: string, nullable: true }
+              detail: { type: string, nullable: true }
+        impact:
+          type: object
+          nullable: true
+          properties:
+            affectedRcs: { type: array, items: { type: object, properties: { rcId: { type: string }, name: { type: string }, reason: { type: string } } } }
+            coverage: { type: array, items: { type: object, properties: { technology: { type: string }, coverage: { type: string, enum: [REUSE, DEVELOPMENT_REQUIRED] }, evidence: { type: string } } } }
+            recommendation: { type: string, enum: [PARTIAL, FULL] }
+            itemPolicy: { type: object, additionalProperties: { type: string } }
+            revalidation:
+              type: array
+              description: Existing assessments needing revalidation (application, environment, RC); they are not edited.
+              items: { type: object, properties: { applicationSlug: { type: string }, environment: { type: string }, rcId: { type: string } } }
+        plan: { type: object, nullable: true, additionalProperties: true }
+        scanId: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time, nullable: true }
+        mock: { type: boolean }
+        demoLabel: { type: string }
+
+    DriftCheckSummary:
+      type: object
+      properties:
+        checked: { type: integer }
+        eventsCreated: { type: integer }
+        alreadyOpen: { type: integer }
+        noDrift: { type: integer }
+        skipped: { type: integer }
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              applicationSlug: { type: string }
+              environment: { type: string }
+              baselineVersion: { type: integer, nullable: true }
+              outcome: { type: string, enum: [DRIFT_DETECTED, ALREADY_OPEN, NO_DRIFT, NO_BASELINE, NO_OBSERVATION] }
+              eventId: { type: string, nullable: true }
+              itemCount: { type: integer }
+              recommendation: { type: string, nullable: true }
+        mock: { type: boolean }
+        demoLabel: { type: string }
+
+    FrameworkView:
+      type: object
+      properties:
+        code: { type: string }
+        label: { type: string }
+        reusableControlCount: { type: integer }
+        mock: { type: boolean }
+        demoLabel: { type: string }
+
+    RcMapping:
+      type: object
+      description: Framework to RC mapping. DEMO data seeded UNASSESSED / not authoritative / PENDING_INTERNAL_VALIDATION.
+      properties:
+        frameworkCode: { type: string }
+        rcId: { type: string }
+        mappingStrength: { type: string, description: "UNASSESSED until validated; later Exact, Partial, Related or None" }
+        authoritative: { type: boolean }
+        mappingSource: { type: string, example: DEMO }
+        validationStatus: { type: string, example: PENDING_INTERNAL_VALIDATION }
+        demo: { type: boolean }
+        demoLabel: { type: string }
+
+    ReusableControlView:
+      type: object
+      properties:
+        rcId: { type: string }
+        name: { type: string }
+        domain: { type: string }
+        mock: { type: boolean }
+        demoLabel: { type: string }
+        mappings: { type: array, items: { $ref: "#/components/schemas/RcMapping" } }
+        requirements:
+          type: array
+          items:
+            type: object
+            properties:
+              requirementKey: { type: string }
+              rcId: { type: string }
+              description: { type: string }
+              technology: { type: string }
+              baselineType: { type: string, description: "OS, DB, NGINX or MIDDLEWARE - an evidence/baseline type, not a framework" }
+              evidenceType: { type: string }
+              expectedCriteria: { type: string }
+              ruleId: { type: string }
+              mock: { type: boolean }
+
+    RcAssessmentView:
+      type: object
+      properties:
+        applicationSlug: { type: string }
+        rcId: { type: string }
+        rcName: { type: string }
+        result: { type: string, enum: [IMPLEMENTED, NOT_IMPLEMENTED, INSUFFICIENT_EVIDENCE, UNABLE_TO_DETERMINE] }
+        auditorStatus: { type: string, description: Evidence lifecycle state; never set by the assessment }
+        requirements:
+          type: array
+          items:
+            type: object
+            properties:
+              ruleId: { type: string }
+              result: { type: string }
+              expectedCriteria: { type: string }
+              actualValue: { type: string, nullable: true }
+              reason: { type: string }
+              evidenceIds: { type: array, items: { type: string } }
+              evaluatedAt: { type: string, format: date-time }
+        frameworkImplications:
+          type: array
+          description: Reuse never asserts framework compliance - complianceAsserted stays false until the mapping is validated.
+          items:
+            type: object
+            properties:
+              frameworkCode: { type: string }
+              mappingStrength: { type: string }
+              authoritative: { type: boolean }
+              validationStatus: { type: string }
+              complianceAsserted: { type: boolean }
+              note: { type: string }
+        mock: { type: boolean }
+        productionEvidence: { type: boolean }
+        demoLabel: { type: string }
+
+    RcDashboard:
+      type: object
+      properties:
+        total: { type: integer }
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              evidenceId: { type: string, format: uuid, nullable: true }
+              evidenceName: { type: string, nullable: true }
+              source: { type: string, nullable: true, description: "Evidence source label, e.g. RC_DEMO_MOCK or SHAREPOINT_MOCK" }
+              applicationSlug: { type: string }
+              environment: { type: string, nullable: true }
+              frameworks: { type: array, items: { type: object, properties: { code: { type: string }, mappingStrength: { type: string }, authoritative: { type: boolean }, mappingSource: { type: string }, validationStatus: { type: string } } } }
+              rcId: { type: string }
+              reusableControl: { type: string }
+              expectedResult: { type: string }
+              actualResult: { type: string, nullable: true }
+              implementationStatus: { type: string, enum: [IMPLEMENTED, NOT_IMPLEMENTED, INSUFFICIENT_EVIDENCE, UNABLE_TO_DETERMINE] }
+              assessmentReason: { type: string }
+              ruleId: { type: string }
+              collectionTime: { type: string, format: date-time, nullable: true }
+              assessedAt: { type: string, format: date-time }
+              auditorStatus: { type: string }
+              sha256: { type: string, nullable: true }
+              version: { type: integer }
+              mock: { type: boolean }
+              productionEvidence: { type: boolean }
+              integrityState: { type: string, enum: [VERIFIED, MISMATCH, NOT_VERIFIED, CONTENT_UNAVAILABLE] }
+              integrityCheckedAt: { type: string, format: date-time, nullable: true }
+              integrityFlagged: { type: boolean }
+              metadataComplete: { type: boolean }
+              missingMetadata: { type: array, items: { type: string } }
+        applications: { type: array, items: { type: string } }
+        frameworks: { type: array, items: { type: string } }
+        reusableControls: { type: array, items: { type: string } }
+        statuses: { type: array, items: { type: string } }
+        mock: { type: boolean }
+        productionEvidence: { type: boolean }
+        demoLabel: { type: string }
+        mappingLabel: { type: string }
+
     ErrorBody:
       type: object
       properties:
@@ -1324,6 +1807,35 @@ components:
         updatedAt: { type: string, format: date-time }
         tags: { type: object, additionalProperties: { type: string } }
         latest: { $ref: "#/components/schemas/EvidenceVersionView" }
+        metadataComplete: { type: boolean, description: "Computed: every required metadata field is present." }
+        missingMetadata: { type: array, items: { type: string, enum: [application, environment, asset, control, source, collectedAt, collectionCycle, evidenceType] } }
+        integrityState: { type: string, enum: [VERIFIED, MISMATCH, NOT_VERIFIED, CONTENT_UNAVAILABLE], description: "Persisted result of the last verification of the current version." }
+        integrityCheckedAt: { type: string, format: date-time, nullable: true }
+        integrityCheckedBy: { type: string, nullable: true }
+        integrityFlagged: { type: boolean, description: "True while any version of the record has a MISMATCH." }
+
+    IntegrityVerification:
+      type: object
+      properties:
+        evidenceId: { type: string, format: uuid }
+        version: { type: integer }
+        state: { type: string, enum: [VERIFIED, MISMATCH, NOT_VERIFIED, CONTENT_UNAVAILABLE] }
+        expectedSha256: { type: string }
+        actualSha256: { type: string, nullable: true }
+        checkedAt: { type: string, format: date-time }
+        checkedBy: { type: string }
+        detail: { type: string }
+        recordFlagged: { type: boolean }
+
+    IntegrityVerifyAll:
+      type: object
+      properties:
+        scanned: { type: integer }
+        byState: { type: object, additionalProperties: { type: integer } }
+        truncated: { type: boolean }
+        limit: { type: integer }
+        checkedAt: { type: string, format: date-time }
+        checkedBy: { type: string }
 
     EvidenceLifecycleView:
       type: object
@@ -1422,6 +1934,10 @@ components:
         bySource:
           type: array
           items: { type: object, additionalProperties: true }
+        integrityStates:
+          type: object
+          additionalProperties: { type: integer }
+          description: "Persisted verification state of every record's current version (VERIFIED, MISMATCH, NOT_VERIFIED, CONTENT_UNAVAILABLE)."
 
     DeterministicQueryResult:
       type: object

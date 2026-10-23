@@ -2,10 +2,12 @@ package com.pramaan.backend.scheduler;
 
 import com.pramaan.backend.application.ApplicationEntity;
 import com.pramaan.backend.application.ApplicationRepository;
+import com.pramaan.backend.evidence.CollectionCycle;
 import com.pramaan.backend.evidence.EvidenceDtos.IngestOutcome;
 import com.pramaan.backend.evidence.EvidenceDtos.IngestRequest;
 import com.pramaan.backend.evidence.EvidenceDtos.IngestResult;
 import com.pramaan.backend.evidence.EvidenceIngestionService;
+import com.pramaan.backend.evidence.EvidenceIngestionService.CatalogGuard;
 import com.pramaan.backend.evidence.EvidenceLifecycleService;
 import com.pramaan.backend.evidence.repo.EvidenceRecordRepository;
 import com.pramaan.backend.insight.EvidenceEmbeddingIndexer;
@@ -57,6 +59,7 @@ public class SchedulerRunExecutor {
     private final EvidenceEmbeddingIndexer embeddingIndexer;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final CollectionCycle cycles;
 
     public SchedulerRunExecutor(SchedulerRunRepository runs, ApplicationRepository applications,
                                 IntegrationRegistry integrations, EvidenceIngestionService ingestion,
@@ -64,7 +67,8 @@ public class SchedulerRunExecutor {
                                 SourceConnectionService connections,
                                 NotificationService notifications,
                                 EvidenceRecordRepository records, EvidenceEmbeddingIndexer embeddingIndexer,
-                                Clock clock, TransactionTemplate tx) {
+                                Clock clock, TransactionTemplate tx, CollectionCycle cycles) {
+        this.cycles = cycles;
         this.tx = tx;
         this.runs = runs;
         this.applications = applications;
@@ -185,7 +189,10 @@ public class SchedulerRunExecutor {
                 for (CollectedEvidence ce : collected) {
                     sRecv++;
                     try {
-                        IngestResult r = ingestWithRetry(toRequest(slug, source, ce, run.getEvidenceType()), runId);
+                        IngestResult r = ingestWithRetry(toRequest(slug, source, ce, run.getEvidenceType(),
+                                        cycles.forInstant(run.getCreatedAt())), runId,
+                                integration.frameworkOverride(ce),
+                                integration.catalogGuarded() ? CatalogGuard.REJECT : CatalogGuard.NONE);
                         switch (r.outcome()) {
                             case CREATED, NEW_VERSION -> {
                                 sIng++;
@@ -201,8 +208,14 @@ public class SchedulerRunExecutor {
                     }
                 }
             }
-            perSource.put(source, "received=%d ingested=%d duplicates=%d failed=%d".formatted(sRecv, sIng, sDup, sFail)
-                    + (connected ? " connectivity=CONNECTED" : " " + failure("COLLECT_FAILED", collectError)));
+            List<String> notes = connected ? sourceNotes(integration, appSlugs) : List.of();
+            String rejected = notes.isEmpty() ? ""
+                    : " rejected=" + notes.size() + " rejectedDetail=[" + String.join("; ", notes) + "]";
+            String summary = "received=%d ingested=%d duplicates=%d failed=%d".formatted(sRecv, sIng, sDup, sFail)
+                    + (connected ? " connectivity=CONNECTED" : " " + failure("COLLECT_FAILED", collectError));
+            // the source summary column is 600 chars: keep the counts, shorten only the rejection detail
+            perSource.put(source, summary.length() + rejected.length() <= 590 ? summary + rejected
+                    : summary + rejected.substring(0, Math.max(0, 586 - summary.length())) + "…]");
             if (!connected) sourcesFailed++;
             received += sRecv; ingested += sIng; duplicates += sDup; failed += sFail;
         }
@@ -223,13 +236,24 @@ public class SchedulerRunExecutor {
      * hits the unique evidence key (or version) and its transaction rolls back. Retrying in a fresh
      * transaction sees the winner's row and resolves to a DUPLICATE / NEW_VERSION instead of a spurious failure.
      */
-    private IngestResult ingestWithRetry(IngestRequest req, UUID runId) {
+    private IngestResult ingestWithRetry(IngestRequest req, UUID runId, List<String> frameworkOverride,
+                                         CatalogGuard guard) {
         for (int attempt = 1; ; attempt++) {
             try {
-                return ingestion.ingest(req, runId);
+                return ingestion.ingest(req, runId, frameworkOverride, guard);
             } catch (DataIntegrityViolationException ex) {
                 if (attempt >= 3) throw ex;
             }
+        }
+    }
+
+    /** Best effort: a source that cannot describe its rejections must not fail a run that otherwise worked. */
+    private List<String> sourceNotes(EnterpriseIntegration integration, List<String> appSlugs) {
+        try {
+            return integration.sourceNotes(appSlugs);
+        } catch (RuntimeException ex) {
+            log.warn("source notes failed for {}: {}", integration.sourceSystem(), ex.toString());
+            return List.of();
         }
     }
 
@@ -273,7 +297,10 @@ public class SchedulerRunExecutor {
         }
     }
 
-    private static IngestRequest toRequest(String slug, String source, CollectedEvidence ce, String evidenceType) {
+    private static IngestRequest toRequest(String slug, String source, CollectedEvidence ce, String evidenceType,
+                                           String cycle) {
+        Map<String, String> metadata = new LinkedHashMap<>(ce.metadata() == null ? Map.of() : ce.metadata());
+        metadata.put(CollectionCycle.KEY, cycle); // a scheduler run sets its collection cycle automatically
         Map<String, String> tags = ce.tags();
         if (evidenceType != null && !evidenceType.isBlank()) {
             // A schedule's evidence type wins over the connector default (EvidenceNaming honors this tag).
@@ -283,7 +310,7 @@ public class SchedulerRunExecutor {
         return new IngestRequest(slug, ce.controlId(), ce.framework(), source, ce.sourceObjectId(),
                 ce.title(), ce.contentType(),
                 Base64.getEncoder().encodeToString(ce.content()), null,
-                ce.collectedAt(), source, ce.metadata(), tags);
+                ce.collectedAt(), source, metadata, tags);
     }
 
     private static List<String> split(String csv) {

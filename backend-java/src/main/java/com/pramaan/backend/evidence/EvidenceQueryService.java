@@ -213,6 +213,10 @@ public class EvidenceQueryService {
         Map<String, Object> bySource = new TreeMap<>();
         int fresh = 0, aging = 0, stale = 0, unknown = 0;
         int checked = 0, intact = 0, mismatch = 0, missingObject = 0;
+        Map<String, Integer> integrityStates = new java.util.LinkedHashMap<>();
+        for (var s : com.pramaan.backend.evidence.domain.IntegrityState.values()) {
+            integrityStates.put(s.name(), 0);
+        }
 
         for (EvidenceRecord r : all) {
             apps.add(r.getApplicationSlug());
@@ -236,6 +240,7 @@ public class EvidenceQueryService {
                 continue;
             }
             checked++;
+            integrityStates.merge(v.getIntegrityState().name(), 1, Integer::sum);
             byte[] bytes = objectStore.get(v.getObjectKey()).orElse(null);
             if (bytes == null) {
                 missingObject++;
@@ -253,7 +258,7 @@ public class EvidenceQueryService {
                 frameworks.size(), sources.size(), staleAfterDays,
                 new EvidenceDashboard.Freshness(fresh, aging, stale, unknown),
                 new EvidenceDashboard.Integrity(checked, intact, mismatch, missingObject),
-                versions.findDuplicateHashes().size(), bySourceRows);
+                versions.findDuplicateHashes().size(), bySourceRows, integrityStates);
     }
 
     // ---- deterministic named queries -----------------------------------------

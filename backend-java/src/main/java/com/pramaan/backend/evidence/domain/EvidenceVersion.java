@@ -62,6 +62,17 @@ public class EvidenceVersion {
     @Column(name = "meta_value", length = 2000)
     private Map<String, String> metadata = new LinkedHashMap<>();
 
+    /** Last integrity verification of this version's stored bytes; never alters the content or the recorded hash. */
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @Column(name = "integrity_state", nullable = false, length = 20)
+    private IntegrityState integrityState = IntegrityState.NOT_VERIFIED;
+
+    @Column(name = "integrity_checked_at")
+    private Instant integrityCheckedAt;
+
+    @Column(name = "integrity_checked_by", length = 160)
+    private String integrityCheckedBy;
+
     protected EvidenceVersion() {}
 
     public EvidenceVersion(UUID id, int versionNumber, String sha256, String contentType,
@@ -83,6 +94,16 @@ public class EvidenceVersion {
     }
 
     void attachTo(EvidenceRecord r) { this.record = r; }
+
+    public void recordIntegrity(IntegrityState state, Instant at, String by) {
+        this.integrityState = state;
+        this.integrityCheckedAt = at;
+        this.integrityCheckedBy = by;
+    }
+
+    public IntegrityState getIntegrityState() { return integrityState; }
+    public Instant getIntegrityCheckedAt() { return integrityCheckedAt; }
+    public String getIntegrityCheckedBy() { return integrityCheckedBy; }
 
     public UUID getId() { return id; }
     public EvidenceRecord getRecord() { return record; }

@@ -375,8 +375,15 @@ function Schedules({
 
 const countOf = (text: string, key: string) => text.match(new RegExp(String.raw`${key}=(\d+)`))?.[1] ?? '—'
 
+/** Files a source saw but did not ingest, from `rejectedDetail=[file: reason; file: reason]` in the per-source summary. */
+const rejectedFiles = (text: string): string[] =>
+  (text.match(/rejectedDetail=\[(.*)\]\s*$/s)?.[1] ?? '')
+    .split('; ')
+    .map((s) => s.trim())
+    .filter(Boolean)
+
 /** Per-source connectivity (CONNECTED/FAILED) beside the counts the executor reports. */
-function SourceTable({ run }: { run: RunView }) {
+export function SourceTable({ run }: { run: RunView }) {
   const rows = Object.entries(run.perSource)
   if (rows.length === 0) return <p className="muted">No per-source results yet.</p>
   return (
@@ -396,6 +403,22 @@ function SourceTable({ run }: { run: RunView }) {
         { header: 'Evidence', cell: ([, t]) => countOf(t, 'ingested') },
         { header: 'Duplicates', cell: ([, t]) => countOf(t, 'duplicates') },
         { header: 'Failed', cell: ([, t]) => countOf(t, 'failed') },
+        { header: 'Rejected', cell: ([, t]) => countOf(t, 'rejected') },
+        {
+          header: 'Rejected files',
+          cell: ([, t]) => {
+            const files = rejectedFiles(t)
+            return files.length === 0 ? (
+              ''
+            ) : (
+              <ul className="small" style={{ margin: 0, paddingLeft: 16 }}>
+                {files.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+            )
+          },
+        },
         {
           header: 'Error',
           cell: ([source]) => {
@@ -561,7 +584,15 @@ function NotificationSettingsPanel({ canManage }: { canManage: boolean }) {
 }
 
 const SECURITY_VIEW_ROLES: PersonaCode[] = ['ADMIN', 'AUDITOR']
-const EVENT_TYPES = ['ACCESS_DENIED', 'UNKNOWN_ROLE', 'INPUT_REJECTED', 'INVALID_IDENTIFIER', 'UPLOAD_REJECTED']
+const EVENT_TYPES = [
+  'ACCESS_DENIED',
+  'UNKNOWN_ROLE',
+  'INPUT_REJECTED',
+  'INVALID_IDENTIFIER',
+  'UPLOAD_REJECTED',
+  'INTEGRITY_MISMATCH',
+  'EVIDENCE_QUERY',
+]
 
 /** Blocked-request audit trail (Admin / Auditor). All fields render as plain text. */
 function SecurityEventsPanel() {

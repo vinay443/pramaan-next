@@ -75,7 +75,9 @@ export function EvidenceDetail() {
       </p>
       <h1>
         {ev.controlId} <span className="muted">/ {ev.framework}</span>{' '}
-        <StatusPill status={ev.integrityStatus ?? 'UNKNOWN'} />
+        <span title="SHA-256 recomputed from the stored content when this page loaded">
+          <StatusPill status={ev.integrityStatus ?? 'UNKNOWN'} />
+        </span>
       </h1>
 
       <Section title="Record">
@@ -187,8 +189,15 @@ export function EvidenceDetail() {
         <p>
           <StatusPill status={ev.integrityStatus ?? 'UNKNOWN'} />{' '}
           <span className="muted small">
-            as of the last load — recomputed from the object store on every read.
+            checked on load — recomputed from the object store on every read.
           </span>
+        </p>
+        <p className="small">
+          Recorded verification: <strong>{ev.integrityState ?? 'NOT_VERIFIED'}</strong>
+          {ev.integrityCheckedAt
+            ? ` — ${new Date(ev.integrityCheckedAt).toLocaleString()} by ${ev.integrityCheckedBy ?? 'unknown'}`
+            : ' — Verify has not been run for this version'}
+          {ev.integrityFlagged ? ' ⚑ flagged' : ''}
         </p>
         {verifyErr ? <ErrorNote message={verifyErr} /> : null}
         {report ? (

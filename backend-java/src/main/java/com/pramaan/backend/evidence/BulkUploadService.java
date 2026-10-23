@@ -57,7 +57,7 @@ public class BulkUploadService {
 
     public static final String CHANNEL = "bulk-upload";
     private static final int MAX_NAME = 200;
-    static final List<String> ENVIRONMENTS = List.of("PROD", "UAT", "DR", "DEV");
+    public static final List<String> ENVIRONMENTS =List.of("PROD", "UAT", "DR", "DEV");
     /** Enough for a burst of ~20 writers on one record: every lost race means someone else committed. */
     private static final int MAX_INGEST_ATTEMPTS = 12;
     private static final String EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
@@ -73,7 +73,15 @@ public class BulkUploadService {
     /** Common metadata for the whole batch. */
     public record BatchMeta(String applicationSlug, String framework, String controlId, String sourceSystem,
                             String technology, String environment, String uploadedBy, String retryOfBatchId,
-                            Map<String, String> clientChecksums) {}
+                            Map<String, String> clientChecksums, String collectionCycle) {
+        /** Without a collection cycle: the default for the upload date is used. */
+        public BatchMeta(String applicationSlug, String framework, String controlId, String sourceSystem,
+                         String technology, String environment, String uploadedBy, String retryOfBatchId,
+                         Map<String, String> clientChecksums) {
+            this(applicationSlug, framework, controlId, sourceSystem, technology, environment, uploadedBy,
+                    retryOfBatchId, clientChecksums, null);
+        }
+    }
 
     /** One per-file outcome. {@code status}: CREATED | NEW_VERSION | DUPLICATE | REJECTED | FAILED. */
     public record FileOutcome(int index, String filename, String archive, String status, String code,
@@ -110,6 +118,7 @@ public class BulkUploadService {
     private final ControlFrameworkCatalog frameworkCatalog;
     private final EvidenceControlCatalog controlCatalog;
     private final Clock clock;
+    private final CollectionCycle cycles;
 
     private final long maxFileBytes;
     private final int maxFiles;
@@ -125,7 +134,7 @@ public class BulkUploadService {
                              SchedulerRunRepository runs, NotificationService notifications,
                              SecurityEventService security, ApplicationService applications,
                              ControlFrameworkCatalog frameworkCatalog, EvidenceControlCatalog controlCatalog,
-                             Clock clock,
+                             Clock clock, CollectionCycle cycles,
                              @Value("${pramaan.bulk-upload.max-file-bytes:10485760}") long maxFileBytes,
                              @Value("${pramaan.bulk-upload.max-files:500}") int maxFiles,
                              @Value("${pramaan.bulk-upload.max-zip-entries:200}") int maxZipEntries,
@@ -143,6 +152,7 @@ public class BulkUploadService {
         this.frameworkCatalog = frameworkCatalog;
         this.controlCatalog = controlCatalog;
         this.clock = clock;
+        this.cycles = cycles;
         this.maxFileBytes = maxFileBytes;
         this.maxFiles = maxFiles;
         this.maxZipEntries = maxZipEntries;
@@ -177,6 +187,7 @@ public class BulkUploadService {
             throw ApiException.badRequest("a batch may contain at most " + maxFiles + " files");
         }
         UUID retryOf = parseRetryOf(in.retryOfBatchId());
+        String cycle = cycles.resolve(in.collectionCycle(), clock.instant());
 
         // ---- the batch record ----
         Instant started = clock.instant();
@@ -190,7 +201,7 @@ public class BulkUploadService {
 
         try {
             return process(run, batchId, app, framework, control, source, technology, environment, user,
-                    in.clientChecksums() == null ? Map.of() : in.clientChecksums(), files);
+                    in.clientChecksums() == null ? Map.of() : in.clientChecksums(), files, cycle);
         } catch (RuntimeException ex) {
             // never leave a batch RUNNING: it must show as FAILED and alert the recipients
             log.error("bulk upload batch {} aborted", batchId, ex);
@@ -203,7 +214,7 @@ public class BulkUploadService {
 
     private BulkUploadResponse process(SchedulerRun run, String batchId, String app, String framework, String control,
                                        String source, String technology, String environment, String user,
-                                       Map<String, String> checksums, List<UploadedFile> files) {
+                                       Map<String, String> checksums, List<UploadedFile> files, String cycle) {
         List<Item> items = new ArrayList<>();
         Set<String> seenNames = new java.util.HashSet<>();
         Set<String> repeatedNames = new java.util.HashSet<>();
@@ -223,7 +234,7 @@ public class BulkUploadService {
             Item it = items.get(i);
             String shown = it.entryName() != null ? it.entryName() : it.name();
             FileOutcome o = handle(i, it, run, batchId, app, framework, control, source, technology, environment,
-                    user, checksums, repeatedNames);
+                    user, checksums, repeatedNames, cycle);
             outcomes.add(o);
             switch (o.status()) {
                 case "CREATED" -> created++;
@@ -253,7 +264,7 @@ public class BulkUploadService {
 
     private FileOutcome handle(int index, Item it, SchedulerRun run, String batchId, String app, String framework,
                                String control, String source, String technology, String environment, String user,
-                               Map<String, String> checksums, Set<String> repeatedNames) {
+                               Map<String, String> checksums, Set<String> repeatedNames, String cycle) {
         String shown = it.entryName() != null ? it.entryName() : it.name();
         if (it.preError() != null) {
             return rejected(index, it, it.preErrorCode(), it.preError(), null);
@@ -276,6 +287,15 @@ public class BulkUploadService {
         if (it.archive() != null) metadata.put("upload.archive", it.archive());
         if (claimed != null && !claimed.isBlank()) metadata.put("upload.clientSha256", claimed.trim().toLowerCase(Locale.ROOT));
         if (environment != null) metadata.put("upload.environment", environment);
+        metadata.put(CollectionCycle.KEY, cycle);
+        // a name that follows the (DRAFT, unconfirmed) shared naming convention yields extra metadata; any other name is accepted as before
+        var named = EvidenceFileNaming.parse(it.name());
+        if (named.ok()) {
+            metadata.put("naming.environment", named.parsed().environment());
+            metadata.put("naming.rcId", named.parsed().rcId());
+            metadata.put("naming.fileDate", named.parsed().date().toString());
+            metadata.put("naming.convention", "DRAFT (unconfirmed) " + EvidenceFileNaming.CONVENTION);
+        }
         Map<String, String> tags = new LinkedHashMap<>();
         tags.put("ingest.channel", CHANNEL);
         tags.put("batchId", batchId);
@@ -352,6 +372,15 @@ public class BulkUploadService {
         security.record(Type.UPLOAD_REJECTED, shown + ": " + code + " - " + message);
         return new FileOutcome(index, it.name(), it.archive(), "REJECTED", code, message, null, null, sha,
                 it.bytes() == null ? null : (long) it.bytes().length, false);
+    }
+
+    /**
+     * The same type / size / empty / executable / malware / magic-byte checks an uploaded file gets, for callers
+     * that fetch files themselves (the SharePoint library source). Null when acceptable, else {@code "CODE - reason"}.
+     */
+    public String validateFile(String name, byte[] bytes) {
+        Reject r = validate(new Item(name, null, null, null, bytes, null, null));
+        return r == null ? null : r.code() + " - " + r.message();
     }
 
     /** FT014: type allow-list, size, empty, executable / malware signatures, magic-byte vs extension. */

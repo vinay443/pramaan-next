@@ -1,0 +1,54 @@
+# 'demo' profile - one switch that starts everything the Phase-1 demo needs. See docs/DEMO_RUNBOOK.md.
+#   ./backend-java/run-local.sh -Dspring-boot.run.profiles=local,demo
+# It sets ONLY properties that already exist, holds no secrets, and changes nothing for the normal profile:
+# every scheduled job below stays off by default outside this profile.
+pramaan:
+  # The 3 demo applications (net-banking, mobile-banking, payments) come from the onboarding catalogue.
+  seed:
+    applications-enabled: true
+
+  # Local files instead of MinIO, and the in-memory vector store instead of pgvector: evidence bytes are plain files
+  # under backend-java/data/demo-object-store, which is what the integrity "tamper" step edits. This moves AWAY from
+  # MinIO / pgvector; nothing is wired to them.
+  object-store:
+    driver: filesystem
+    filesystem:
+      root: ./data/demo-object-store
+  ai:
+    vector-store: memory
+
+  # Reusable-control reference data (7 frameworks, 8 RCs, 35 DEMO mappings) is seeded on every start.
+  rc:
+    seed-enabled: true
+
+  # DEMO / MOCK evidence for the 8 reusable controls: one run shortly after start-up, then every 10 minutes.
+  # Same-day runs only produce duplicates (SHA-256 dedup), so repeating is harmless.
+  demo:
+    evidence:
+      scheduler:
+        enabled: true
+        initial-delay: PT20S
+        interval: PT10M
+        applications: net-banking,mobile-banking,payments
+
+  # SharePoint in FOLDER mode: the 5 demo files are written to backend-java/data/sharepoint-library at start-up.
+  # The scheduled tick is left OFF on purpose so the presenter starts the SharePoint run live.
+  integrations:
+    mock-enabled: true
+    sharepoint:
+      mock: true
+  sharepoint:
+    mode: FOLDER
+    mock:
+      root: ./data/sharepoint-library
+      seed-enabled: true
+    enabled: false
+
+  # Technology baseline: v1 for every application at start-up. The observed profiles come from the mock scenario file
+  # (techprofile/tech-observed-scenarios.json); the drift check is run from the Onboarding page.
+  tech-profile:
+    backfill-enabled: true
+
+  # No background collection other than the demo evidence run above.
+  scheduler:
+    auto-enabled: false
