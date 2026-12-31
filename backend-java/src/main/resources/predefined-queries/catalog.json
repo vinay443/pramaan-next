@@ -12,7 +12,9 @@
     "evidenceType": "SQL Output",
     "executableNow": false,
     "runtimeStatus": "Dependency Missing",
-    "controlFamily": "Encryption in Transit"
+    "controlFamily": "Encryption in Transit",
+    "check": "PG_SSL",
+    "version": "1.0"
   },
   {
     "controlId": "DB-002",
@@ -59,7 +61,7 @@
   },
   {
     "controlId": "DB-005",
-    "technology": "Unknown",
+    "technology": "Oracle",
     "controlName": "Audit Logging",
     "command": "SHOW PARAMETER audit_trail;",
     "frameworks": [
@@ -69,8 +71,10 @@
     ],
     "evidenceType": "SQL Output",
     "executableNow": false,
-    "runtimeStatus": "Unsupported Technology",
-    "controlFamily": "Audit Logging"
+    "runtimeStatus": "Configuration Required",
+    "controlFamily": "Audit Logging",
+    "check": "ORACLE_AUDIT_TRAIL",
+    "version": "1.0"
   },
   {
     "controlId": "DB-006",
@@ -135,14 +139,16 @@
     "controlId": "OS-003",
     "technology": "Linux",
     "controlName": "NTP Synchronization",
-    "command": "timedatectl status",
+    "command": "timedatectl show -p NTPSynchronized --value",
     "frameworks": [
       "OS Baselining"
     ],
     "evidenceType": "Command Output",
     "executableNow": false,
     "runtimeStatus": "Configuration Required",
-    "controlFamily": "Time Synchronization"
+    "controlFamily": "Time Synchronization",
+    "check": "NTP_SYNC",
+    "version": "2.0"
   },
   {
     "controlId": "OS-004",
@@ -218,9 +224,9 @@
   },
   {
     "controlId": "MW-002",
-    "technology": "Unknown",
+    "technology": "TLS Certificate",
     "controlName": "Certificate Expiry",
-    "command": "openssl x509 -enddate -noout -in cert.pem",
+    "command": "openssl x509 -in \"$PUBLIC_CERT\" -noout -enddate",
     "frameworks": [
       "Middleware Baselining",
       "PCI DSS",
@@ -228,8 +234,10 @@
     ],
     "evidenceType": "Certificate Output",
     "executableNow": false,
-    "runtimeStatus": "Unsupported Technology",
-    "controlFamily": "Encryption in Transit"
+    "runtimeStatus": "Configuration Required",
+    "controlFamily": "Encryption in Transit",
+    "check": "CERT_EXPIRY",
+    "version": "2.0"
   },
   {
     "controlId": "MW-003",
@@ -538,7 +546,9 @@
     "evidenceType": "Database configuration query output",
     "executableNow": false,
     "runtimeStatus": "Dependency Missing",
-    "controlFamily": "Encryption in Transit"
+    "controlFamily": "Encryption in Transit",
+    "check": "PG_SSL",
+    "version": "1.0"
   },
   {
     "controlId": "PGX-002",
@@ -838,7 +848,22 @@
     "evidenceType": "Database configuration query output",
     "executableNow": false,
     "runtimeStatus": "Dependency Missing",
-    "controlFamily": "Encryption in Transit"
+    "controlFamily": "Encryption in Transit",
+    "check": "YB_SSL",
+    "version": "1.0"
+  },
+  {
+    "controlId": "PAY-YB-02",
+    "technology": "YugabyteDB",
+    "controlName": "Sampled Session Encryption",
+    "command": "SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid();",
+    "frameworks": [],
+    "evidenceType": "Database configuration query output",
+    "executableNow": false,
+    "runtimeStatus": "Configuration Required",
+    "controlFamily": "Encryption in Transit",
+    "version": "1.0",
+    "check": "YB_SESSION_SSL"
   },
   {
     "controlId": "YBX-009",
@@ -913,7 +938,22 @@
     "evidenceType": "Database configuration query output",
     "executableNow": false,
     "runtimeStatus": "Dependency Missing",
-    "controlFamily": "Encryption in Transit"
+    "controlFamily": "Encryption in Transit",
+    "check": "MYSQL_SECURE_TRANSPORT",
+    "version": "1.0"
+  },
+  {
+    "controlId": "PAY-YB-02-AUR",
+    "technology": "Aurora MySQL",
+    "controlName": "Aurora Sampled Session Encryption",
+    "command": "SHOW SESSION STATUS LIKE 'Ssl_cipher';",
+    "frameworks": [],
+    "evidenceType": "Database configuration query output",
+    "executableNow": false,
+    "runtimeStatus": "Configuration Required",
+    "controlFamily": "Encryption in Transit",
+    "version": "1.0",
+    "check": "MYSQL_SESSION_CIPHER"
   },
   {
     "controlId": "MYX-003",
@@ -1153,7 +1193,22 @@
     "evidenceType": "Database configuration query output",
     "executableNow": false,
     "runtimeStatus": "Dependency Missing",
-    "controlFamily": "Audit Logging"
+    "controlFamily": "Audit Logging",
+    "check": "ORACLE_AUDIT_TRAIL",
+    "version": "1.0"
+  },
+  {
+    "controlId": "ORX-004-UA",
+    "technology": "Oracle",
+    "controlName": "Named Unified Audit Policy Enabled",
+    "command": "SELECT CASE WHEN EXISTS (SELECT 1 FROM audit_unified_enabled_policies WHERE policy_name = :policy) THEN 'YES' ELSE 'NO' END AS policy_enabled FROM dual;",
+    "frameworks": [],
+    "evidenceType": "Database configuration query output",
+    "executableNow": false,
+    "runtimeStatus": "Configuration Required",
+    "controlFamily": "Audit Logging",
+    "version": "1.0",
+    "check": "ORACLE_AUDIT_POLICY"
   },
   {
     "controlId": "ORX-005",
@@ -1219,7 +1274,7 @@
     "controlId": "ORX-009",
     "technology": "Oracle",
     "controlName": "Oracle Datafile Encryption Status",
-    "command": "SELECT tablespace_name, encrypted FROM dba_tablespaces;",
+    "command": "SELECT tablespace_name, encrypted FROM dba_tablespaces WHERE tablespace_name = :ts;",
     "frameworks": [
       "DB Baselining",
       "ISO27001",
@@ -1228,7 +1283,48 @@
     "evidenceType": "Database configuration query output",
     "executableNow": false,
     "runtimeStatus": "Dependency Missing",
-    "controlFamily": "Encryption at Rest"
+    "controlFamily": "Encryption at Rest",
+    "check": "ORACLE_TABLESPACE_ENCRYPTION",
+    "version": "2.0"
+  },
+  {
+    "controlId": "PAY-ORA-01",
+    "technology": "Oracle",
+    "controlName": "Sensitive Tablespace Encryption",
+    "command": "SELECT tablespace_name, encrypted FROM dba_tablespaces WHERE tablespace_name = :ts;",
+    "frameworks": [],
+    "evidenceType": "Database configuration query output",
+    "executableNow": false,
+    "runtimeStatus": "Configuration Required",
+    "controlFamily": "Encryption at Rest",
+    "version": "1.0",
+    "check": "ORACLE_TABLESPACE_ENCRYPTION"
+  },
+  {
+    "controlId": "PAY-NET-01",
+    "technology": "NetApp ONTAP",
+    "controlName": "Storage Encryption State",
+    "command": "volume show -vserver <svm> -volume <volume> -fields encryption-state",
+    "frameworks": [],
+    "evidenceType": "Command Output",
+    "executableNow": false,
+    "runtimeStatus": "Configuration Required",
+    "controlFamily": "Encryption at Rest",
+    "version": "1.0",
+    "check": "ONTAP_VOLUME_ENCRYPTION"
+  },
+  {
+    "controlId": "PAY-NET-01-AUR",
+    "technology": "Aurora MySQL",
+    "controlName": "Aurora Storage Encryption State",
+    "command": "aws rds describe-db-clusters --db-cluster-identifier \"$CLUSTER\" --query 'DBClusters[0].StorageEncrypted' --output json",
+    "frameworks": [],
+    "evidenceType": "Command Output",
+    "executableNow": false,
+    "runtimeStatus": "Configuration Required",
+    "controlFamily": "Encryption at Rest",
+    "version": "1.0",
+    "check": "AWS_STORAGE_ENCRYPTION"
   },
   {
     "controlId": "ORX-010",
@@ -1819,7 +1915,7 @@
     "controlId": "LNX-004",
     "technology": "Linux",
     "controlName": "Linux Firewall Status",
-    "command": "systemctl is-active firewalld 2>/dev/null || ufw status 2>/dev/null || true",
+    "command": "systemctl is-active firewalld",
     "frameworks": [
       "OS Baselining",
       "ISO27001",
@@ -1828,13 +1924,15 @@
     "evidenceType": "OS configuration command output",
     "executableNow": true,
     "runtimeStatus": "Ready",
-    "controlFamily": "Network Security"
+    "controlFamily": "Network Security",
+    "check": "FIREWALLD",
+    "version": "2.0"
   },
   {
     "controlId": "LNX-005",
     "technology": "Linux",
     "controlName": "Linux SSH Root Login Setting",
-    "command": "grep -Ei \"^\\s*PermitRootLogin\" /etc/ssh/sshd_config 2>/dev/null || true",
+    "command": "sshd -T  (retain only permitrootlogin)",
     "frameworks": [
       "OS Baselining",
       "ISO27001",
@@ -1843,13 +1941,15 @@
     "evidenceType": "OS configuration command output",
     "executableNow": true,
     "runtimeStatus": "Ready",
-    "controlFamily": "Secure Configuration"
+    "controlFamily": "Secure Configuration",
+    "check": "SSHD_ROOT_LOGIN",
+    "version": "2.0"
   },
   {
     "controlId": "LNX-006",
     "technology": "Linux",
     "controlName": "Linux Password Authentication Setting",
-    "command": "grep -Ei \"^\\s*PasswordAuthentication\" /etc/ssh/sshd_config 2>/dev/null || true",
+    "command": "sshd -T  (retain only passwordauthentication)",
     "frameworks": [
       "OS Baselining",
       "ISO27001",
@@ -1858,7 +1958,9 @@
     "evidenceType": "OS configuration command output",
     "executableNow": true,
     "runtimeStatus": "Ready",
-    "controlFamily": "Password & Authentication Controls"
+    "controlFamily": "Password & Authentication Controls",
+    "check": "SSHD_PASSWORD_AUTH",
+    "version": "2.0"
   },
   {
     "controlId": "LNX-007",
@@ -1924,7 +2026,7 @@
     "controlId": "RH8-003",
     "technology": "Red Hat Enterprise Linux 8.x",
     "controlName": "RHEL 8 SELinux Status",
-    "command": "getenforce 2>/dev/null || sestatus 2>/dev/null || true",
+    "command": "getenforce",
     "frameworks": [
       "OS Baselining",
       "ISO27001",
@@ -1933,13 +2035,15 @@
     "evidenceType": "OS configuration command output",
     "executableNow": true,
     "runtimeStatus": "Ready",
-    "controlFamily": "Secure Configuration"
+    "controlFamily": "Secure Configuration",
+    "check": "SELINUX",
+    "version": "2.0"
   },
   {
     "controlId": "RH8-004",
     "technology": "Red Hat Enterprise Linux 8.x",
     "controlName": "RHEL 8 Firewalld Status",
-    "command": "systemctl is-active firewalld 2>/dev/null || true",
+    "command": "systemctl is-active firewalld",
     "frameworks": [
       "OS Baselining",
       "ISO27001",
@@ -1948,13 +2052,15 @@
     "evidenceType": "OS configuration command output",
     "executableNow": true,
     "runtimeStatus": "Ready",
-    "controlFamily": "Network Security"
+    "controlFamily": "Network Security",
+    "check": "FIREWALLD",
+    "version": "2.0"
   },
   {
     "controlId": "RH8-005",
     "technology": "Red Hat Enterprise Linux 8.x",
     "controlName": "RHEL 8 Auditd Status",
-    "command": "systemctl is-active auditd 2>/dev/null || true",
+    "command": "systemctl is-active auditd",
     "frameworks": [
       "OS Baselining",
       "ISO27001",
@@ -1963,13 +2069,15 @@
     "evidenceType": "OS configuration command output",
     "executableNow": true,
     "runtimeStatus": "Ready",
-    "controlFamily": "Audit Logging"
+    "controlFamily": "Audit Logging",
+    "check": "AUDITD",
+    "version": "2.0"
   },
   {
     "controlId": "RH8-006",
     "technology": "Red Hat Enterprise Linux 8.x",
     "controlName": "RHEL 8 SSH PermitRootLogin",
-    "command": "grep -Ei \"^\\s*PermitRootLogin\" /etc/ssh/sshd_config 2>/dev/null || true",
+    "command": "sshd -T  (retain only permitrootlogin)",
     "frameworks": [
       "OS Baselining",
       "ISO27001",
@@ -1978,13 +2086,15 @@
     "evidenceType": "OS configuration command output",
     "executableNow": true,
     "runtimeStatus": "Ready",
-    "controlFamily": "Secure Configuration"
+    "controlFamily": "Secure Configuration",
+    "check": "SSHD_ROOT_LOGIN",
+    "version": "2.0"
   },
   {
     "controlId": "RH8-007",
     "technology": "Red Hat Enterprise Linux 8.x",
     "controlName": "RHEL 8 Password Authentication",
-    "command": "grep -Ei \"^\\s*PasswordAuthentication\" /etc/ssh/sshd_config 2>/dev/null || true",
+    "command": "sshd -T  (retain only passwordauthentication)",
     "frameworks": [
       "OS Baselining",
       "ISO27001",
@@ -1993,7 +2103,9 @@
     "evidenceType": "OS configuration command output",
     "executableNow": true,
     "runtimeStatus": "Ready",
-    "controlFamily": "Password & Authentication Controls"
+    "controlFamily": "Password & Authentication Controls",
+    "check": "SSHD_PASSWORD_AUTH",
+    "version": "2.0"
   },
   {
     "controlId": "RH8-008",
@@ -2044,7 +2156,7 @@
     "controlId": "RH9-003",
     "technology": "Red Hat Enterprise Linux 9.x",
     "controlName": "RHEL 9 SELinux Status",
-    "command": "getenforce 2>/dev/null || sestatus 2>/dev/null || true",
+    "command": "getenforce",
     "frameworks": [
       "OS Baselining",
       "ISO27001",
@@ -2053,13 +2165,15 @@
     "evidenceType": "OS configuration command output",
     "executableNow": true,
     "runtimeStatus": "Ready",
-    "controlFamily": "Secure Configuration"
+    "controlFamily": "Secure Configuration",
+    "check": "SELINUX",
+    "version": "2.0"
   },
   {
     "controlId": "RH9-004",
     "technology": "Red Hat Enterprise Linux 9.x",
     "controlName": "RHEL 9 Firewalld Status",
-    "command": "systemctl is-active firewalld 2>/dev/null || true",
+    "command": "systemctl is-active firewalld",
     "frameworks": [
       "OS Baselining",
       "ISO27001",
@@ -2068,13 +2182,15 @@
     "evidenceType": "OS configuration command output",
     "executableNow": true,
     "runtimeStatus": "Ready",
-    "controlFamily": "Network Security"
+    "controlFamily": "Network Security",
+    "check": "FIREWALLD",
+    "version": "2.0"
   },
   {
     "controlId": "RH9-005",
     "technology": "Red Hat Enterprise Linux 9.x",
     "controlName": "RHEL 9 Auditd Status",
-    "command": "systemctl is-active auditd 2>/dev/null || true",
+    "command": "systemctl is-active auditd",
     "frameworks": [
       "OS Baselining",
       "ISO27001",
@@ -2083,13 +2199,15 @@
     "evidenceType": "OS configuration command output",
     "executableNow": true,
     "runtimeStatus": "Ready",
-    "controlFamily": "Audit Logging"
+    "controlFamily": "Audit Logging",
+    "check": "AUDITD",
+    "version": "2.0"
   },
   {
     "controlId": "RH9-006",
     "technology": "Red Hat Enterprise Linux 9.x",
     "controlName": "RHEL 9 SSH PermitRootLogin",
-    "command": "grep -Ei \"^\\s*PermitRootLogin\" /etc/ssh/sshd_config 2>/dev/null || true",
+    "command": "sshd -T  (retain only permitrootlogin)",
     "frameworks": [
       "OS Baselining",
       "ISO27001",
@@ -2098,13 +2216,15 @@
     "evidenceType": "OS configuration command output",
     "executableNow": true,
     "runtimeStatus": "Ready",
-    "controlFamily": "Secure Configuration"
+    "controlFamily": "Secure Configuration",
+    "check": "SSHD_ROOT_LOGIN",
+    "version": "2.0"
   },
   {
     "controlId": "RH9-007",
     "technology": "Red Hat Enterprise Linux 9.x",
     "controlName": "RHEL 9 Password Authentication",
-    "command": "grep -Ei \"^\\s*PasswordAuthentication\" /etc/ssh/sshd_config 2>/dev/null || true",
+    "command": "sshd -T  (retain only passwordauthentication)",
     "frameworks": [
       "OS Baselining",
       "ISO27001",
@@ -2113,7 +2233,9 @@
     "evidenceType": "OS configuration command output",
     "executableNow": true,
     "runtimeStatus": "Ready",
-    "controlFamily": "Password & Authentication Controls"
+    "controlFamily": "Password & Authentication Controls",
+    "check": "SSHD_PASSWORD_AUTH",
+    "version": "2.0"
   },
   {
     "controlId": "RH9-008",
@@ -2764,7 +2886,7 @@
     "controlId": "OCX-009",
     "technology": "OpenShift",
     "controlName": "OpenShift Routes",
-    "command": "oc get routes --all-namespaces",
+    "command": "oc -n \"$NS\" get route \"$ROUTE\" -o jsonpath='{.spec.tls.termination}'",
     "frameworks": [
       "Container Platform Baselining",
       "ISO27001",
@@ -2773,7 +2895,22 @@
     "evidenceType": "OpenShift oc output",
     "executableNow": true,
     "runtimeStatus": "Ready",
-    "controlFamily": "Network Security"
+    "controlFamily": "Network Security",
+    "check": "ROUTE_TLS",
+    "version": "2.0"
+  },
+  {
+    "controlId": "PAY-OCP-02",
+    "technology": "OpenShift",
+    "controlName": "OpenShift Route TLS Setting",
+    "command": "oc -n \"$NS\" get route \"$ROUTE\" -o jsonpath='{.spec.tls.termination}'",
+    "frameworks": [],
+    "evidenceType": "OpenShift oc output",
+    "executableNow": false,
+    "runtimeStatus": "Configuration Required",
+    "controlFamily": "Encryption in Transit",
+    "version": "1.0",
+    "check": "ROUTE_TLS"
   },
   {
     "controlId": "OCX-010",

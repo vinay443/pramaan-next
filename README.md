@@ -13,7 +13,7 @@ pramaan-next/
 ├─ contracts/       OpenAPI + protobuf (shared interfaces)
 ├─ infra/           Local infra config + DB init scripts
 ├─ docs/            Setup and design docs
-└─ docker-compose.yml   PostgreSQL · pgvector · MinIO
+└─ podman-compose.yml   PostgreSQL · pgvector · MinIO
 ```
 
 ## Status
@@ -39,12 +39,13 @@ It shows a menu:
 
 | Mode         | What it starts |
 |--------------|----------------|
-| **D** Demo   | Full `docker compose` stack + backend (Docker-infra profile) + frontend |
+| **D** Demo   | Full `podman compose` stack (core + the POC services that fit in Podman's memory) + backend (container-infra profile) + frontend |
 | **L** Low mem| Storage containers only (`postgres`, `pgvector`, `minio`) + backend + frontend |
-| **R** Normal | No Docker — backend on the `dev` profile (H2 + filesystem) + frontend |
+| **R** Normal | No containers — backend on the `dev` profile (H2 + filesystem) + frontend |
 | **Q** Quit   | Exit, no side effects |
 
 Backend runs on <http://localhost:8080>, frontend on <http://localhost:5173>.
-Output goes to `backend.log` / `frontend.log` in the repo root. Ctrl+C stops
-only what the script started. `PRAMAAN_START_DRYRUN=1 ./start.sh` prints the
+Output is streamed to the terminal and kept in `backend.log` / `frontend.log` /
+`containers.log` in the repo root. Ctrl+C stops only what the script started
+(containers are stopped, not removed). Requires Podman and `podman-compose`. `PRAMAAN_START_DRYRUN=1 ./start.sh` prints the
 commands for a mode without running them.

@@ -10,6 +10,7 @@ import {
 } from '../api/endpoints'
 import type { IntegrityReport, LifecycleAction } from '../api/types'
 import { useAsync } from '../hooks/useAsync'
+import { CollectedResult, isCollectedEvidence } from '../components/CollectedResult'
 import { DataTable, ErrorNote, JsonBlock, Loading, Section, StatusPill } from '../components/ui'
 import { EvidenceSummaryPanel } from '../components/EvidenceSummaryPanel'
 import { MetadataTaggingPanel } from '../components/MetadataTaggingPanel'
@@ -68,6 +69,9 @@ export function EvidenceDetail() {
   const ev = evidence.data
   if (!ev) return <ErrorNote message="Evidence not found." />
 
+  const collected = isCollectedEvidence(ev)
+  const awaitingReview = collected && (ev.lifecycleState === 'SUBMITTED' || ev.lifecycleState === 'DRAFT')
+
   return (
     <div className="page">
       <p>
@@ -75,10 +79,16 @@ export function EvidenceDetail() {
       </p>
       <h1>
         {ev.controlId} <span className="muted">/ {ev.framework}</span>{' '}
-        <span title="SHA-256 recomputed from the stored content when this page loaded">
-          <StatusPill status={ev.integrityStatus ?? 'UNKNOWN'} />
-        </span>
+        {awaitingReview ? (
+          <StatusPill status="Awaiting Review" />
+        ) : (
+          <span title="SHA-256 recomputed from the stored content when this page loaded">
+            <StatusPill status={ev.integrityStatus ?? 'UNKNOWN'} />
+          </span>
+        )}
       </h1>
+
+      {collected ? <CollectedResult evidence={ev} /> : null}
 
       <Section title="Record">
         <dl className="kv">

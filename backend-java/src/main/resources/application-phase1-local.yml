@@ -1,0 +1,16 @@
+# Approved bindings for the LOCAL containers only (podman-compose.yml). start.sh loads this profile in D, L and R.
+# Never use these for a real asset. Unbound targets (ontap, aws, openshift) report "Collection failed".
+pramaan:
+  phase1:
+    enabled: true
+    environment: DEV
+    assets:
+      postgres: pramaan-postgres
+      yugabyte: pramaan-yugabytedb
+      aurora-mysql: pramaan-aurora-mysql   # plain MySQL standing in for Aurora
+      oracle: pramaan-oracle
+      linux: pramaan-rhel                  # UBI9 container: RHEL 9, no systemd
+      linux-rhel8: pramaan-rhel8           # UBI8 container: RHEL 8, no systemd
+    tablespace: USERS
+    audit-policy: ORA_SECURECONFIG
+    certificate-path: /etc/pki/pramaan/test-public.pem   # test certificate, infra/certs

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { PredefinedQueries } from './PredefinedQueries'
 import { renderOffline } from '../test/render'
@@ -55,9 +56,37 @@ describe('PredefinedQueries', () => {
     expect(await screen.findByText(/Catalogue —/)).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Execution History' }))
-    expect(screen.getByText(/Execution history isn't wired up/)).toBeInTheDocument()
+    expect(await screen.findByText('No runs recorded yet.')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Manual Controls' }))
     expect(screen.getByText(/No manual-control data source/)).toBeInTheDocument()
+  })
+
+  it('shows Live or Simulated per control and keeps a failure reason beside its row', async () => {
+    const item = { technology: 'Oracle', command: 'SELECT 1', frameworks: [], evidenceType: 'SQL Output',
+      executableNow: false, runtimeStatus: 'Ready', controlFamily: 'Audit Logging', controlName: 'Audit' }
+    const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.includes('/run')) {
+        return json({ controlId: 'A-1', technology: 'Oracle', applicationSlug: 'p', mode: 'LIVE',
+          outcome: 'COLLECTION_FAILED', error: 'Collection failed / Unknown: container is not running' })
+      }
+      if (url.includes('predefined-queries')) {
+        return json({ total: 2, technologies: ['Oracle'], frameworks: [], controlFamilies: [],
+          items: [{ ...item, controlId: 'A-1', mode: 'LIVE' }, { ...item, controlId: 'A-2', mode: 'SIMULATED' }] })
+      }
+      return json([])
+    }))
+    render(
+      <MemoryRouter>
+        <PredefinedQueries />
+      </MemoryRouter>,
+    )
+    await screen.findByText('A-1')
+    expect(screen.getByText('LIVE')).toBeInTheDocument()
+    expect(screen.getByText('SIMULATED')).toBeInTheDocument()
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Run Query' })[0])
+    await waitFor(() => expect(screen.getAllByText(/container is not running/).length).toBe(2))
   })
 })

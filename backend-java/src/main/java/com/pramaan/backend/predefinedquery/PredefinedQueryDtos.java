@@ -9,7 +9,8 @@ public final class PredefinedQueryDtos {
     /** One catalogue row plus the run facets the UI filters on. */
     public record CatalogItemView(String controlId, String technology, String controlName,
                                   String command, List<String> frameworks, String evidenceType,
-                                  boolean executableNow, String runtimeStatus, String controlFamily) {
+                                  boolean executableNow, String runtimeStatus, String controlFamily,
+                                  String mode) {
         /**
          * {@code liveSupported} — whether the active executor can run this control for
          * real right now (see {@link PredefinedQueryExecutor#supportsLive}). When true,
@@ -19,11 +20,17 @@ public final class PredefinedQueryDtos {
          * PredefinedQuery} record — and catalog.json — are untouched either way.
          */
         public static CatalogItemView from(PredefinedQuery q, boolean liveSupported) {
+            if (q.strict() && !liveSupported) {
+                // no simulation for strict controls: not collectable until mode, asset and parameters are set
+                return new CatalogItemView(q.controlId(), q.technology(), q.controlName(), q.command(),
+                        q.frameworksOrEmpty(), q.evidenceType(), false, "Configuration Required",
+                        q.controlFamily(), "LIVE");
+            }
             return new CatalogItemView(q.controlId(), q.technology(), q.controlName(), q.command(),
                     q.frameworksOrEmpty(), q.evidenceType(),
                     liveSupported ? true : q.executableNow(),
                     liveSupported ? "Ready" : q.runtimeStatus(),
-                    q.controlFamily());
+                    q.controlFamily(), liveSupported || q.strict() ? "LIVE" : "SIMULATED");
         }
     }
 

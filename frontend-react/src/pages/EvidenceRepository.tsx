@@ -144,6 +144,7 @@ export function EvidenceRepository() {
                   <th>Control</th>
                   <th>Frameworks</th>
                   <th>Collected</th>
+                  <th>Review</th>
                   <th title="SHA-256 recomputed from the stored content every time this list loads. The persisted result of a Verify action is shown on the Dashboard and the evidence detail page.">
                     Integrity (checked on load)
                   </th>
@@ -191,13 +192,14 @@ export function EvidenceRepository() {
                         <td title={r.latest ? formatDateTime(r.latest.collectedAt) : undefined}>
                           {r.latest ? new Date(r.latest.collectedAt).toLocaleDateString() : '—'}
                         </td>
+                        <td>{reviewLabel(r.lifecycleState)}</td>
                         <td>
                           <StatusPill status={r.integrityStatus ?? 'UNKNOWN'} />
                         </td>
                       </tr>
                       {isExpanded ? (
                         <tr>
-                          <td colSpan={7} className="nested-cell">
+                          <td colSpan={8} className="nested-cell">
                             <RowDetails row={r} onSaved={reload} />
                           </td>
                         </tr>
@@ -212,6 +214,12 @@ export function EvidenceRepository() {
       </Section>
     </div>
   )
+}
+
+/** SUBMITTED is the auditor's queue; other states read as themselves. */
+function reviewLabel(state?: string): string {
+  if (!state) return '—'
+  return state === 'SUBMITTED' ? 'Awaiting Review' : state.charAt(0) + state.slice(1).toLowerCase()
 }
 
 /** Original file name: the source title tag, else the last segment of the evidence key (the source object id). */

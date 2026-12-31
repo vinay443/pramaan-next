@@ -2,6 +2,7 @@ package com.pramaan.backend.insight;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pramaan.backend.common.ApiException;
+import com.pramaan.backend.evidence.CollectedEvidence;
 import com.pramaan.backend.evidence.EvidenceDtos.IntegrityReport;
 import com.pramaan.backend.evidence.EvidenceNaming;
 import com.pramaan.backend.evidence.EvidenceQueryService;
@@ -132,8 +133,11 @@ public class EvidenceSummaryService {
 
         SummaryControl control = controlOf(r);
         List<String> limits = new ArrayList<>();
-        List<CheckResult> rows = checkRowsFor(r, v, limits);
-        Verdict verdict = verdictOf(rows);
+        boolean collected = CollectedEvidence.awaitsHumanVerdict(r);
+        List<CheckResult> rows = collected ? List.of() : checkRowsFor(r, v, limits);
+        String state = r.getLifecycleState().name();
+        Verdict verdict = collected && (state.equals("SUBMITTED") || state.equals("DRAFT"))
+                ? Verdict.AWAITING_REVIEW : verdictOf(rows);
 
         Integrity integrity = Integrity.UNVERIFIABLE;
         String actualSha = null;
@@ -159,7 +163,8 @@ public class EvidenceSummaryService {
         if (integrity == Integrity.MISMATCH) {
             findings.add(new SummaryFinding(Severity.FAIL, SummaryTemplates.mismatchFinding(), "record"));
         }
-        findings.addAll(content.findings());
+        // collected values are not judged: drop any warning/fail the content reader would raise about them
+        content.findings().stream().filter(f -> !collected || f.severity() == Severity.INFO).forEach(findings::add);
         if (verdict == Verdict.NOT_ASSESSED) {
             findings.add(new SummaryFinding(Severity.INFO, SummaryTemplates.noAutomatedRule(), "record"));
         }

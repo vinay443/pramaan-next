@@ -52,6 +52,7 @@ class RhelLiveExecutor implements TechnologyLiveExecutor {
             "fips-mode-setup --check 2>/dev/null || cat /proc/sys/crypto/fips_enabled 2>/dev/null || true");
 
     private static final int CONNECT_TIMEOUT_MS = 2500;
+    private static final java.time.Duration COMMAND_TIMEOUT = java.time.Duration.ofSeconds(20);
 
     private final String host;
     private final int port;
@@ -132,6 +133,45 @@ class RhelLiveExecutor implements TechnologyLiveExecutor {
 
         return new PredefinedQueryExecutor.Output(
                 new String(content, StandardCharsets.UTF_8), "application/json", metadata, tags);
+    }
+
+    /** One command with its real exit status and separate stderr, for {@link Phase1Collector}. */
+    Phase1Collector.CommandResult run(String command) {
+        Session session = null;
+        ChannelExec channel = null;
+        try {
+            session = openSession();
+            channel = (ChannelExec) session.openChannel("exec");
+            channel.setCommand(command);
+            channel.setInputStream(null);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ByteArrayOutputStream err = new ByteArrayOutputStream();
+            channel.setOutputStream(out);
+            channel.setErrStream(err);
+            channel.connect(CONNECT_TIMEOUT_MS);
+            long deadline = System.nanoTime() + COMMAND_TIMEOUT.toNanos();
+            while (!channel.isClosed()) {
+                if (System.nanoTime() > deadline) {
+                    throw new Phase1Collector.CollectionFailedException("timed out on " + host + ":" + port);
+                }
+                Thread.sleep(50);
+            }
+            return new Phase1Collector.CommandResult(channel.getExitStatus(),
+                    out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
+        } catch (JSchException ex) {
+            throw new Phase1Collector.CollectionFailedException(
+                    "SSH to " + host + ":" + port + " failed: " + ex.getMessage());
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new Phase1Collector.CollectionFailedException("interrupted");
+        } finally {
+            if (channel != null) {
+                channel.disconnect();
+            }
+            if (session != null) {
+                session.disconnect();
+            }
+        }
     }
 
     private Session openSession() throws JSchException {

@@ -544,6 +544,8 @@ export interface PredefinedQueryItem {
   executableNow: boolean
   runtimeStatus: string
   controlFamily: string
+  /** LIVE = collected from a real target; SIMULATED = generated output. */
+  mode: string
 }
 
 export interface PredefinedQueryCatalog {
@@ -564,6 +566,19 @@ export interface PredefinedQueryRunResult {
   sha256?: string | null
   error?: string | null
   outputPreview?: string | null
+}
+
+/** One row of execution history; failed runs have a reason and no evidence. */
+export interface PredefinedQueryRun {
+  id: string
+  controlId: string
+  applicationSlug: string
+  mode: string
+  outcome: string
+  evidenceId?: string | null
+  sha256?: string | null
+  error?: string | null
+  runAt: string
 }
 
 export interface PredefinedQueryRunSummary {
@@ -990,7 +1005,7 @@ export interface ControlReuseResult {
 }
 
 /** Worst-of over persisted check results; NOT_ASSESSED when none exist. */
-export type SummaryVerdict = 'PASS' | 'WARNING' | 'FAIL' | 'NOT_APPLICABLE' | 'NOT_ASSESSED'
+export type SummaryVerdict = 'PASS' | 'WARNING' | 'FAIL' | 'NOT_APPLICABLE' | 'NOT_ASSESSED' | 'AWAITING_REVIEW'
 export type SummaryContentKind =
   | 'CHECK_BUNDLE'
   | 'INTEGRATION_OBJECT'

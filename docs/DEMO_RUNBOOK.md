@@ -10,7 +10,7 @@ For the presenter. Everything on screen is **DEMO / MOCK – NOT PRODUCTION EVID
 
 ## 1. Prerequisites
 
-- Docker Desktop **running**, JDK 21, Node.js LTS (see `docs/DEVELOPER_SETUP.md`).
+- Podman machine **running** (`podman machine start`), JDK 21, Node.js LTS (see `docs/DEVELOPER_SETUP.md`).
 - On Windows use **Git Bash** for the commands below.
 - Three free ports: `8080` (backend), `5173` (frontend), `5433` (database).
 - **A clean database.** Every count in this runbook (24 evidence records, "Show NetBanking DPSC evidence" = 6, Verify all
@@ -20,25 +20,25 @@ For the presenter. Everything on screen is **DEMO / MOCK – NOT PRODUCTION EVID
 
   ```bash
   # 1. back up the current dev database (save the file OUTSIDE the repository)
-  docker compose up -d postgres
-  until docker exec pramaan-postgres pg_isready -U pramaan -d pramaan >/dev/null 2>&1; do sleep 2; done
-  docker exec pramaan-postgres pg_dump -U pramaan -d pramaan > "$HOME/pramaan-dev-backup-$(date +%Y%m%d-%H%M%S).sql"
+  podman compose up -d postgres
+  until podman exec pramaan-postgres pg_isready -U pramaan -d pramaan >/dev/null 2>&1; do sleep 2; done
+  podman exec pramaan-postgres pg_dump -U pramaan -d pramaan > "$HOME/pramaan-dev-backup-$(date +%Y%m%d-%H%M%S).sql"
   ls -l "$HOME"/pramaan-dev-backup-*.sql        # the file must not be empty
 
   # 2. wipe this project's containers AND data volumes (database, vector store, object store)
-  docker compose down -v
+  podman compose down -v
 
   # 3. remove the previous demo's files
   rm -rf backend-java/data/demo-object-store backend-java/data/sharepoint-library
   ```
 
-  Restore a backup later with `docker exec -i pramaan-postgres psql -U pramaan -d pramaan < <backup file>` into an empty
+  Restore a backup later with `podman exec -i pramaan-postgres psql -U pramaan -d pramaan < <backup file>` into an empty
   database. First start-up on an empty database applies all migrations (V1–V27); this takes a few seconds.
 
 ## 2. Start (three terminals, from the repository root)
 
 **Infrastructure + backend (one command).** `run-local.sh` starts the database containers, waits until Postgres accepts
-connections, then starts the backend. Do not chain `docker compose up -d && ./mvnw ...` yourself (start-order race).
+connections, then starts the backend. Do not chain `podman compose up -d && ./mvnw ...` yourself (start-order race).
 
 ```bash
 ./backend-java/run-local.sh -Dspring-boot.run.profiles=local,demo
@@ -71,7 +71,7 @@ curl http://localhost:8080/api/v1/demo-evidence/status   # lastRun.status COMPLE
 If `lastRun` is null, wait another 30 seconds. If it stays null or FAILED, see "If it differs" in step 1.
 
 **Reset between rehearsals:** stop the backend, then repeat steps 2 and 3 of the clean-database commands in section 1
-(`docker compose down -v` and delete the two `backend-java/data/` folders).
+(`podman compose down -v` and delete the two `backend-java/data/` folders).
 
 ## 3. Who sees what (read this once)
 

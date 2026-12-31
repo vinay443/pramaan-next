@@ -16,10 +16,10 @@ has three runtimes plus a persistence layer, each with a distinct job:
 | `agents-go/`      | Go 1.23                               | Agent / collector runtime — the processes that gather evidence from external/simulated systems. |
 | `frontend-react/` | React 18 + TypeScript + Vite          | Web UI. |
 | `contracts/`      | OpenAPI, protobuf                     | Shared interfaces between backend, agents, and frontend, so the three runtimes don't drift out of sync. |
-| `infra/`          | SQL init scripts, service notes       | Local infra config for the Docker Compose stack. |
+| `infra/`          | SQL init scripts, service notes       | Local infra config for the Podman Compose stack. |
 | `docs/`           | Markdown                              | Setup and design docs (this file included). |
 
-Persistence, defined in the root `docker-compose.yml`:
+Persistence, defined in the root `podman-compose.yml`:
 
 - **PostgreSQL** — primary relational store for the backend (`postgres`
   service, host port `5433`).
@@ -27,7 +27,8 @@ Persistence, defined in the root `docker-compose.yml`:
   service, host port `5434`) for embedding storage, used by Phase 2 AI
   features. Not the same database as the primary Postgres.
 - **MinIO** — S3-compatible object storage (`minio` service, ports `9000`
-  API / `9001` console) standing in for evidence-file storage.
+  API / `9001` console) standing in for evidence-file storage. Image:
+  `cgr.dev/chainguard/minio:latest`, run as user `0:0` (same as ecs-poc-v2).
 
 No Python is used anywhere in the stack.
 
@@ -43,7 +44,7 @@ Install these before working in this repo:
 | Java (JDK) | 21 | `winget install --id EclipseAdoptium.Temurin.21.JDK -e --source winget` | `brew install temurin@21` | `sudo apt install openjdk-21-jdk` |
 | Go | 1.23+ | `winget install --id GoLang.Go -e --source winget` | `brew install go` | `sudo apt install golang` (or the tarball from go.dev) |
 | Node.js | LTS (even-numbered: 20/22/24) + npm | `winget install --id OpenJS.NodeJS.LTS -e --source winget` | `brew install node@22` | `curl -fsSL https://deb.nodesource.com/setup_22.x \| sudo -E bash - && sudo apt install nodejs` |
-| Docker | Docker Desktop (or Engine + Compose plugin on Linux) | `winget install --id Docker.DockerDesktop -e --source winget` | Docker Desktop for Mac | `sudo apt install docker.io docker-compose-plugin` |
+| Podman + podman-compose | Podman 5+, podman-compose 1.x | `winget install --id RedHat.Podman -e --source winget`, then `pip install podman-compose` | `brew install podman podman-compose` | `sudo apt install podman podman-compose` |
 
 Notes:
 
@@ -54,8 +55,11 @@ Notes:
   Maven.
 - After installing Java or Go, restart your terminal so `PATH`/`JAVA_HOME`
   pick up the change.
-- Docker must be **running**, not just installed, before using
-  `docker compose` or `start.sh` modes that use it.
+- On Windows/macOS create the machine once with `podman machine init`.
+  `start.sh` starts it if it is stopped. No Docker is needed; `podman-compose`
+  is the only Python-based host tool (not part of the app stack).
+- `podman compose` needs `PODMAN_COMPOSE_PROVIDER=podman-compose` (the scripts
+  set it; set it yourself for manual commands).
 
 ### Verify the toolchain
 
@@ -64,7 +68,7 @@ git --version
 java -version && javac -version   # expect 21.x
 go version                        # expect 1.23+
 node --version && npm --version   # expect an even-numbered LTS
-docker --version && docker compose version
+podman --version && podman-compose --version
 ```
 
 Build each service once from the repo root:
@@ -79,9 +83,10 @@ Bring up local infra and confirm it's healthy:
 
 ```bash
 cp .env.example .env
-docker compose up -d
-docker compose ps   # postgres, pgvector, minio should all report healthy
-docker compose down # -v to also wipe data volumes
+export PODMAN_COMPOSE_PROVIDER=podman-compose
+podman compose up -d
+podman compose ps   # postgres, pgvector, minio should all report healthy
+podman compose down # -v to also wipe data volumes
 ```
 
 ---
@@ -89,7 +94,7 @@ docker compose down # -v to also wipe data volumes
 ## 3. Running the app (`start.sh`)
 
 `start.sh` is a Bash script at the repo root that starts backend + frontend
-(and, in two of its three modes, the Docker storage stack) for local
+(and, in two of its three modes, the Podman storage stack) for local
 development, and tears down only what it started when you press Ctrl+C. It
 is written for **Git Bash (MINGW64)** on Windows; on macOS/Linux run it from
 any Bash shell.
@@ -101,9 +106,8 @@ any Bash shell.
   Windows/Git-Bash specific fallbacks for process/port management.
 - **`curl`** on `PATH` — used for all HTTP health polling and the demo-seed
   POST.
-- **Docker running** (not just installed) — required for modes `D` and `L`;
-  the script checks `docker info` and fails fast with a clear message if it
-  isn't up.
+- **Podman and `podman-compose`** — required for modes `D` and `L`; the script
+  runs `podman machine start` if `podman info` fails.
 - Nothing needs to be pre-built — `start.sh` invokes `mvnw`/`mvnw.cmd` and
   `npm run dev` directly, and runs `npm install` itself if
   `frontend-react/node_modules` is missing.
@@ -112,26 +116,29 @@ any Bash shell.
 
 1. **Resolve repo root** from the script's own location and `cd` into it
    (safe to invoke from anywhere).
-2. **Set up cleanup.** Registers a `trap cleanup EXIT INT TERM` before doing
+2. **Set up cleanup.** Registers a `trap cleanup EXIT` (INT/TERM exit into it) before doing
    anything else, so any exit path (Ctrl+C, error, normal exit) stops only
    the processes/containers this run started.
 3. **Show the menu** and read one key:
-   - `D` — **Demo**: `docker compose up -d` for *all* compose services
-     (`postgres`, `pgvector`, `minio`), wait for the `pramaan-postgres`
-     container's Docker healthcheck, then start the app layer on the
+   - `D` — **Demo**: the full stack — core (`postgres`, `pgvector`, `minio`)
+     plus the `poc`-profile services that fit in the Podman machine (see
+     "First run / container images" below). Waits for the `pramaan-postgres`
+     container's Podman healthcheck (and each POC container's, warn-only),
+     adds `-Dpramaan.predefined-queries.mode=LIVE` only if every POC service
+     is up and healthy, then starts the app layer on the
      **default** Spring profile with `BACKEND_EXTRA_JVM_ARGS` forcing
      `-Duser.timezone=Asia/Kolkata` (Windows timezone workaround, see
      CLAUDE.md decision log) plus `-Dpramaan.object-store.driver=minio
      -Dpramaan.ai.vector-store=pgvector` — the only mode where the backend
      actually points at MinIO/pgvector instead of the filesystem/in-memory
      defaults.
-   - `L` — **Low mem**: `docker compose up -d` for only
+   - `L` — **Low mem**: `podman compose up -d` for only
      `postgres pgvector minio` (the `STORAGE_SERVICES` array), wait for a
-     raw TCP connect on `localhost:5433` (the host-mapped Postgres port),
+     successful `pg_isready` in `pramaan-postgres`,
      then start the app layer on the **default** profile. Object
      store/vector store stay on their `application.yml` defaults
      (filesystem/memory) — no extra JVM args are set here.
-   - `R` — **Normal**: no Docker at all. Starts the app layer on the `dev`
+   - `R` — **Normal**: no containers at all. Starts the app layer on the `dev`
      Spring profile (H2 in-memory DB, filesystem object store — see
      `backend-java/src/main/resources/application-dev.yml`).
    - `Q` / empty — exit immediately (disarms the trap first, since nothing
@@ -142,10 +149,9 @@ any Bash shell.
    (`DEMO_MODE=true`) with no interactive prompt, and is exported so the
    backend JVM inherits it.
 5. **Start the app layer** (`start_app_layer`, shared by all three modes):
-   1. `require_port_free 8080` — hard-fails if anything is already
-      listening on the backend port, to avoid silently talking to a
-      leftover orphan process from a previous run (see the long comment in
-      `require_port_free` in start.sh).
+   1. Before anything starts, `require_ports_free` lists every needed port
+      held by another process or container and exits, which also avoids
+      silently talking to a leftover orphan from a previous run.
    2. **Start backend**: always with Spring profile `local` added (a no-op
       unless a gitignored `backend-java/config/application-local.yml`
       exists), plus `dev` for mode `R`. Output redirected to
@@ -158,12 +164,12 @@ any Bash shell.
       demo evidence records (12 records across 3 demo apps/10 frameworks —
       see `DemoSeedController`). A failure here is logged as a warning but
       does **not** abort the script.
-   5. `require_port_free 5173`, then **start frontend** (`npm run dev`,
+   5. **Start frontend** (`npm run dev`,
       running `npm install` first if `node_modules` is missing). Output
       redirected to `frontend.log`.
    6. **Wait** for `GET http://localhost:5173` to respond (up to 120s) —
       exits on timeout.
-   7. Print a status banner (URLs, log paths, Docker services, demo status)
+   7. Print a status banner (URLs, log paths, Podman services, demo status)
       and enter a **liveness-monitor loop**: every 5s, poll both health
       URLs; a service is only declared "down" (triggering shutdown) after
       3 consecutive failed polls (`MONITOR_GRACE_FAILS`), so one slow
@@ -171,7 +177,7 @@ any Bash shell.
 6. **On exit** (Ctrl+C or a monitored service going down), the `cleanup`
    trap fires: stop frontend, then backend (by captured PID and by
    whatever is actually listening on the port — see 3.5), then
-   `docker compose stop` (not `down`) for whichever services this run
+   `podman compose stop` (not `down`) for whichever services this run
    started. Containers are stopped, not removed; data volumes are kept.
 
 ### 3.3 How to run it
@@ -191,6 +197,42 @@ To skip the interactive demo-mode question, set the env var first:
 DEMO_MODE=false ./start.sh
 ```
 
+### First run / container images
+
+D and L share a preflight: check `podman` and `podman-compose` are on `PATH`,
+start the Podman machine if `podman info` fails, check that every needed port is
+free, then pre-pull images one at a time (3 attempts each with backoff,
+already-present images skipped) before `podman compose up -d`.
+
+`podman-compose.yml` splits services in two:
+- **Core**: `postgres`, `pgvector`, `minio`.
+- **`poc` profile**: `oracle`, `yugabytedb`, `aurora-mysql`, `aerospike`,
+  `nginx`, `rhel`, `rhel8` — LIVE-mode targets for predefined-query controls. Large
+  downloads (oracle-free and yugabyte especially): the first full run takes
+  several minutes.
+
+Plain `podman compose up -d` starts core only; `podman compose --profile poc
+up -d` adds the POC services.
+
+| Mode | Starts | `predefined-queries.mode` |
+|------|--------|---------------------------|
+| `./start.sh` → **D** | core + all POC services | `LIVE` only if every POC service pulled and is healthy, else `SIMULATED` |
+| `./start.sh` → **D**, Podman under 5 GiB | all but `yugabytedb` (and `oracle` under 2.5 GiB) | `SIMULATED` |
+| **L** | core only | `SIMULATED` |
+
+Failure handling in D:
+
+- A **core** image that won't pull is fatal: the script lists it, prints the
+  `podman pull` retry line, and exits before starting anything.
+- A **POC** image that won't pull is not fatal: the script lists it and the
+  retry line, prints "continuing without POC services, predefined queries will
+  run SIMULATED", and starts core plus whichever POC services did pull (no
+  partial LIVE).
+- A POC container that isn't healthy within 300s only logs a warning; the stack
+  keeps running and the mode stays `SIMULATED`.
+
+The final banner shows the services actually running and the real mode.
+
 Stop everything with **Ctrl+C** in the same terminal — do not close the
 terminal window directly, or the EXIT trap won't run (see 3.4).
 
@@ -200,11 +242,11 @@ terminal window directly, or the EXIT trap won't run (see 3.4).
 |-----------|------------------------|-------|
 | Backend   | `curl http://localhost:8080/actuator/health` → `{"status":"UP"}` | Only `health` and `info` actuator endpoints are exposed (`application.yml`). Script polls this for up to 180s. |
 | Frontend  | Open http://localhost:5173, or `curl -sf http://localhost:5173` | Script polls for up to 120s. Vite dev server; first compile can be slow. |
-| Postgres (mode D) | `docker inspect --format='{{.State.Health.Status}}' pramaan-postgres` → `healthy` | Script waits up to 120s on the container healthcheck (`pg_isready`). |
-| Postgres (mode L) | Script waits for a raw TCP accept on `localhost:5433`, up to 120s | This is weaker than mode D's check — a TCP accept doesn't mean Postgres has finished initializing, only that *something* is listening. |
-| pgvector / MinIO | Not polled by `start.sh` at all in any mode | Containers are started (`up -d`) but the script never waits on their healthchecks or ports directly. Check manually: `docker compose ps` should show `healthy` for `pgvector`/`minio`. |
+| Postgres (mode D) | `podman inspect --format='{{.State.Health.Status}}' pramaan-postgres` → `healthy` | Script waits up to 120s on the container healthcheck (`pg_isready`). |
+| Postgres (mode L) | Script waits for `pg_isready` inside `pramaan-postgres`, up to 120s | |
+| pgvector / MinIO | Not polled by `start.sh` at all in any mode | Containers are started (`up -d`) but the script never waits on their healthchecks or ports directly. Check manually: `podman compose ps` should show `healthy` for `pgvector`/`minio`. |
 | Demo seed (if demo mode on) | Console line `demo-evidence seed OK — seeded=12 created=... duplicates=...` | Failure prints a `WARNING` with a retry `curl` command but does not stop the script. |
-| Logs | `backend.log`, `frontend.log` in repo root | Truncated (`: >`) at the start of each run before the process is launched. |
+| Logs | `backend.log`, `frontend.log`, `containers.log` in repo root, also streamed to the terminal | Truncated (`: >`) at the start of each run before the process is launched. |
 
 Startup time: backend health-poll timeout is 180s (generous — first Maven
 run may need to resolve dependencies via the wrapper), frontend/Postgres
@@ -214,32 +256,39 @@ it normally takes minutes.
 
 ### 3.5 Common failure modes (from what the script itself guards against)
 
-- **"something is already listening on :8080 / :5173"** — `require_port_free`
-  refuses to start on top of an existing listener, because a previous run's
+- **"could not pull N image(s) after 3 attempts"** — the script lists each
+  failed image. For a **core** image (postgres/pgvector/minio) it then exits
+  before starting anything; for a **POC** image it continues without those
+  services and predefined queries run SIMULATED. Usual causes: no network or
+  proxy, registry rate limit, or `401 UNAUTHORIZED` (not logged
+  in / stale credentials: `podman logout`, then `podman login`). Retry with the
+  `podman pull <image>` line(s) it prints, then re-run `./start.sh`.
+
+- **"needed port(s) already in use"** — `require_ports_free`
+  refuses to start on top of another process or container, because a previous run's
   real process (see next point) may be a silently-stale orphan answering
-  health checks while serving old code. Fix: run the `taskkill //PID <pid>
-  //T //F` command the error prints (or `netstat -ano | grep ":<port>.*LISTENING"`
+  health checks while serving old code. Fix: run the `taskkill` or `podman stop`
+  command the error prints (or `netstat -ano | grep ":<port>.*LISTENING"`
   to inspect first), then re-run `./start.sh`.
 - **Orphaned backend/frontend process after a terminal was closed instead of
   Ctrl+C'd.** On MINGW64, `$!` captured right after launching `mvnw.cmd` /
   `npm` is the shim's PID, not the real `java.exe`/`node.exe` PID — closing
   the terminal (instead of Ctrl+C, which runs the EXIT trap) can leave the
   real process running and bound to the port. This is exactly what
-  `require_port_free` is designed to catch on the next run.
-- **Docker not running** (modes `D`/`L`) — `require_docker` checks
-  `docker info` and exits with `"Docker Desktop isn't running — start it or
-  choose R (Normal, no Docker)."` before attempting anything else.
-- **`docker compose up` fails** (e.g. port already bound by something else,
-  bad image pull) — script exits immediately with `"docker compose up
-  failed."`; check `docker compose logs`.
+  `require_ports_free` is designed to catch on the next run.
+- **Podman not responding** (modes `D`/`L`) — `require_podman` tries
+  `podman machine start`, and exits if `podman info` still fails.
+- **`podman compose up` fails** (e.g. port already bound by something else,
+  bad image pull) — script exits immediately with `"podman compose up
+  failed."`; check `podman compose logs`.
 - **`pramaan-postgres` container never reports healthy** (mode `D`) — exits
-  after 120s with the last known status; check `docker compose logs postgres`.
+  after 120s with the last known status; check `podman logs pramaan-postgres`.
 - **Backend never answers `/actuator/health` within 180s** — script exits;
   check `backend.log` for a genuine startup failure (e.g. Flyway migration
   error, missing DB) as opposed to it just being slow.
 - **Frontend never answers within 120s** — script exits; check `frontend.log`
   (e.g. `npm install` failure, Vite port conflict despite the earlier
-  `require_port_free` check).
+  `require_ports_free` check).
 - **Demo-evidence seed POST fails** — logged as a warning
   (`backend unreachable or endpoint returned an error`) and the script
   continues; retry manually with the printed `curl -X POST
@@ -258,13 +307,13 @@ it normally takes minutes.
 
 - **Stop**: press **Ctrl+C** in the terminal running `start.sh`. This fires
   the `cleanup` trap, which stops the frontend, then the backend (by PID and
-  by port), then `docker compose stop` for any containers this run started
-  (data volumes are kept — use `docker compose down -v` separately to wipe
+  by port), then `podman compose stop` for any containers this run started
+  (data volumes are kept — use `podman compose down -v` separately to wipe
   them).
 - **Do not** close the terminal window/tab directly to stop it — that skips
   the EXIT trap and can leave orphaned backend/frontend processes bound to
   their ports (see §3.5). If that happens, use the `taskkill` command from
-  the resulting `require_port_free` error on the next run.
+  the resulting `require_ports_free` error on the next run.
 - **After backend code changes, a full kill-and-restart of `start.sh` is
   required.** The backend runs via `mvnw spring-boot:run` with no
   file-watcher/reload wired up in this script (`spring-boot-devtools` is not
@@ -272,7 +321,7 @@ it normally takes minutes.
   Ctrl+C, then `./start.sh` again. (Vite's frontend dev server does hot-reload
   frontend-react changes on its own; that part doesn't need a restart.)
 - **Restart** is just: Ctrl+C, wait for `"Done."`, then `./start.sh` again
-  and re-pick a mode. `require_port_free` will catch it if the previous
+  and re-pick a mode. `require_ports_free` will catch it if the previous
   run didn't fully release its ports yet.
 
 ---
@@ -282,13 +331,13 @@ it normally takes minutes.
 - **`PRAMAAN_START_DRYRUN=1`** is a documented escape hatch ("used by the
   focused test") that makes every mode print the commands it would run and
   exit without starting anything — useful for exercising the script's logic
-  without Docker/Java/Node. As of this read, no test file in the repo
+  without Podman/Java/Node. As of this read, no test file in the repo
   actually invokes it (a `grep` for `PRAMAAN_START_DRYRUN` outside
   `start.sh` turns up nothing) — the referenced "focused test" appears to
   not exist yet, or lives outside this checkout.
 - **Redis is mentioned but not present.** The menu text for mode `L` says
   "Postgres, pgvector, MinIO, Redis if present," and the `STORAGE_SERVICES`
-  comment notes "(No redis in this compose file.)" — `docker-compose.yml`
+  comment notes "(No redis in this compose file.)" — `podman-compose.yml`
   confirms there is no `redis` service. The menu line is stale/aspirational
   text, not a bug in the logic.
 - **`backend-java/config/application-local.yml` is a convention, not
@@ -300,9 +349,9 @@ it normally takes minutes.
   modes `D`/`L` (see §3.4) — only Postgres has a wait step. Not something
   the script itself flags as a TODO, but worth knowing before assuming
   those services are ready right when the banner prints.
-- **`.env` is not read by `start.sh` itself.** `docker-compose.yml`'s
+- **`.env` is not read by `start.sh` itself.** `podman-compose.yml`'s
   `POSTGRES_USER`/`PASSWORD`/`DB` etc. have hardcoded values inline (not
   `${VAR}` substitutions), so `.env.example` → `.env` isn't actually
-  required for `docker compose up` to work with the values
+  required for `podman compose up` to work with the values
   start.sh/application.yml expect — the `.env.example` values just happen
   to match the hardcoded compose defaults.

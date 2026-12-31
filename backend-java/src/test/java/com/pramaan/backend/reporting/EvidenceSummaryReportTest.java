@@ -75,7 +75,7 @@ class EvidenceSummaryReportTest {
         assertThat(r.totals().evidenceRecords()).isEqualTo(2);
         assertThat(r.totals().byVerdict()).containsExactly(
                 Map.entry("PASS", 1), Map.entry("WARNING", 0), Map.entry("FAIL", 1),
-                Map.entry("NOT_APPLICABLE", 0), Map.entry("NOT_ASSESSED", 0));
+                Map.entry("NOT_APPLICABLE", 0), Map.entry("NOT_ASSESSED", 0), Map.entry("AWAITING_REVIEW", 0));
         assertThat(r.totals().byVerdict().values().stream().mapToInt(Integer::intValue).sum())
                 .isEqualTo(r.totals().evidenceRecords());
         assertThat(r.totals().stale()).isZero();

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useDataSource, useDataSourceBannerSuppressed } from '../hooks/useDataSource'
 import { clearPersona, currentPersona } from '../pages/PersonaLogin'
 import { NotificationBell } from './NotificationBell'
@@ -100,10 +100,16 @@ export function Layout() {
   const bannerSuppressed = useDataSourceBannerSuppressed()
   const navigate = useNavigate()
   const persona = currentPersona()
+  const location = useLocation()
 
   function handleLogout() {
     clearPersona() // this tab only
     navigate('/login')
+  }
+
+  // the persona is per tab: a tab opened straight on a page would send no role and be refused
+  if (!persona) {
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }
 
   return (
@@ -113,15 +119,13 @@ export function Layout() {
           <span className="brand-mark">P</span>
           Pramaan <span className="brand-dim">Next</span>
         </div>
-        {persona ? (
-          <div className="persona-bar">
-            <span className="pill pill-muted">{persona.name}</span>
-            <NotificationBell />
-            <button type="button" className="ghost persona-logout" onClick={handleLogout}>
-              Logout
-            </button>
-          </div>
-        ) : null}
+        <div className="persona-bar">
+          <span className="pill pill-muted">{persona.name}</span>
+          <NotificationBell />
+          <button type="button" className="ghost persona-logout" onClick={handleLogout}>
+            Logout
+          </button>
+        </div>
         <nav aria-label="Primary">
           {NAV.map((group) => (
             <div className="nav-group" key={group.heading}>

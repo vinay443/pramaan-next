@@ -29,6 +29,13 @@ public class PredefinedQueryController {
         return service.list(technology, framework, controlFamily);
     }
 
+    /** Execution history, failed runs included. */
+    @GetMapping("/history")
+    public java.util.List<QueryRun> history(@RequestParam(required = false) String controlId,
+                                            @RequestParam(required = false) java.util.UUID evidenceId) {
+        return service.history(controlId, evidenceId);
+    }
+
     /** Run one catalogue entry (simulated), optionally scoped to an onboarded application. */
     @PostMapping("/{controlId}/run")
     public QueryRunResult run(@PathVariable String controlId,

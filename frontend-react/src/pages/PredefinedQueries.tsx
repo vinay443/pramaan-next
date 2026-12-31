@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { listApplications, listPredefinedQueries, runAllPredefinedQueries, runPredefinedQuery } from '../api/endpoints'
 import type { PredefinedQueryItem, PredefinedQueryRunResult, PredefinedQueryRunSummary } from '../api/types'
 import { useAsync } from '../hooks/useAsync'
+import { QueryRunHistory } from '../components/QueryRunHistory'
 import { DataTable, Empty, ErrorNote, Loading, Meter, Section, StatCard, StatusPill } from '../components/ui'
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50] as const
@@ -190,6 +191,10 @@ export function PredefinedQueries() {
   const [error, setError] = useState<string>()
   const [summary, setSummary] = useState<PredefinedQueryRunSummary>()
   const [lastRun, setLastRun] = useState<PredefinedQueryRunResult>()
+  // latest result per control in this visit, so a failure reason stays beside its row
+  const [results, setResults] = useState<Record<string, PredefinedQueryRunResult>>({})
+  const remember = (runs: PredefinedQueryRunResult[]) =>
+    setResults((prev) => ({ ...prev, ...Object.fromEntries(runs.map((r) => [r.controlId, r])) }))
 
   const resolvedItems = useMemo(
     () => (catalog.data?.items ?? []).filter((q) => !UNRESOLVED_TECHNOLOGIES.has(q.technology)),
@@ -266,7 +271,9 @@ export function PredefinedQueries() {
     setError(undefined)
     setSummary(undefined)
     try {
-      setLastRun(await runPredefinedQuery(controlId, applicationSlug || undefined))
+      const result = await runPredefinedQuery(controlId, applicationSlug || undefined)
+      setLastRun(result)
+      remember([result])
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -280,7 +287,9 @@ export function PredefinedQueries() {
     setLastRun(undefined)
     setSummary(undefined)
     try {
-      setSummary(await runAllPredefinedQueries({ ...serverFilters, applicationSlug: applicationSlug || undefined }))
+      const run = await runAllPredefinedQueries({ ...serverFilters, applicationSlug: applicationSlug || undefined })
+      setSummary(run)
+      remember(run.results)
       catalog.reload()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -296,8 +305,10 @@ export function PredefinedQueries() {
       <h1>Predefined Queries</h1>
       <p className="muted">
         Technical control catalogue (<code>GET /api/v1/predefined-queries</code>). Running a query executes
-        it in <strong>simulated</strong> mode and produces an evidence record via the canonical ingestion
-        path — tagged <code>collectionMethod=predefined-query</code>.
+        it and produces an evidence record via the canonical ingestion path — tagged{' '}
+        <code>collectionMethod=predefined-query</code>. The <strong>Mode</strong> column shows whether a control
+        is collected <strong>live</strong> from a real target or <strong>simulated</strong>. A live run that
+        fails stores nothing and shows why.
       </p>
 
       {catalog.data ? (
@@ -428,7 +439,7 @@ export function PredefinedQueries() {
               <StatCard label="Failed" value={summary.failed} />
             </div>
             <p className="muted small">
-              {summary.message} — application {summary.applicationSlug}, mode {summary.mode}
+              {summary.message} — application {summary.applicationSlug}
             </p>
             <DataTable
               rows={summary.results}
@@ -436,6 +447,7 @@ export function PredefinedQueries() {
               columns={[
                 { header: 'Control', cell: (r) => r.controlId },
                 { header: 'Command', cell: (r) => <code>{commandFor(r.controlId)}</code> },
+                { header: 'Mode', cell: (r) => <StatusPill status={r.mode} /> },
                 { header: 'Outcome', cell: (r) => <StatusPill status={r.outcome} /> },
                 { header: 'Error', cell: (r) => (r.error ? r.error : '') },
               ]}
@@ -540,9 +552,27 @@ export function PredefinedQueries() {
                   cell: (item) => <span className="tag">{deriveType(item)}</span>,
                 },
                 {
+                  header: 'Mode',
+                  className: 'col-type',
+                  cell: (item) => <StatusPill status={item.mode} />,
+                },
+                {
                   header: 'ECS Status',
                   className: 'col-status',
-                  cell: (item) => <StatusPill status={item.runtimeStatus} />,
+                  cell: (item) => {
+                    const run = results[item.controlId]
+                    return (
+                      <>
+                        <StatusPill status={item.runtimeStatus} />
+                        {run ? (
+                          <div className="small">
+                            Last run: <StatusPill status={run.outcome} />
+                            {run.error ? <div role="alert">{run.error}</div> : null}
+                          </div>
+                        ) : null}
+                      </>
+                    )
+                  },
                 },
                 {
                   header: '',
@@ -566,7 +596,7 @@ export function PredefinedQueries() {
 
       {tab === 'Execution History' ? (
         <Section title="Execution History">
-          <Empty message="Execution history isn't wired up on this screen yet — each run's result is still available from a control's own detail page (Result / Audit Trail tabs)." />
+          <QueryRunHistory />
         </Section>
       ) : null}
 

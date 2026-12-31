@@ -997,18 +997,18 @@ export function mockAuditSchedule(): AuditScheduleReport {
 // ---- Predefined technical query catalogue (compact offline sample) -----
 
 const MOCK_PREDEFINED: import('./types').PredefinedQueryItem[] = [
-  { controlId: 'DB-001', technology: 'PostgreSQL', controlName: 'SSL Enabled', command: 'SHOW ssl;', frameworks: ['DB Baselining', 'PCI DSS', 'DPSC'], evidenceType: 'SQL Output', executableNow: false, runtimeStatus: 'Dependency Missing', controlFamily: 'Encryption in Transit' },
-  { controlId: 'DB-014', technology: 'PostgreSQL', controlName: 'Password Encryption', command: 'SHOW password_encryption;', frameworks: ['DB Baselining', 'CSITE'], evidenceType: 'SQL Output', executableNow: false, runtimeStatus: 'Dependency Missing', controlFamily: 'Authentication' },
-  { controlId: 'ORA-003', technology: 'Oracle', controlName: 'Audit Trail Enabled', command: "SELECT value FROM v$parameter WHERE name='audit_trail';", frameworks: ['DB Baselining', 'RBI Cyber Security'], evidenceType: 'SQL Output', executableNow: false, runtimeStatus: 'Connector Missing', controlFamily: 'Audit Logging' },
-  { controlId: 'LNX-007', technology: 'Linux', controlName: 'SSH Root Login Disabled', command: 'grep -i "^PermitRootLogin" /etc/ssh/sshd_config', frameworks: ['OS Baselining', 'CSITE'], evidenceType: 'Shell Command', executableNow: true, runtimeStatus: 'Ready', controlFamily: 'Remote Access' },
-  { controlId: 'LNX-021', technology: 'Linux', controlName: 'Auditd Running', command: 'systemctl is-active auditd', frameworks: ['OS Baselining'], evidenceType: 'Shell Command', executableNow: true, runtimeStatus: 'Ready', controlFamily: 'Audit Logging' },
-  { controlId: 'WIN-004', technology: 'Windows', controlName: 'Password History', command: 'Get-ADDefaultDomainPasswordPolicy | Select PasswordHistoryCount', frameworks: ['OS Baselining', 'MBSS'], evidenceType: 'PowerShell', executableNow: false, runtimeStatus: 'Configuration Required', controlFamily: 'Authentication' },
-  { controlId: 'NGX-002', technology: 'NGINX', controlName: 'TLS Protocols', command: 'nginx -T | grep ssl_protocols', frameworks: ['Middleware Baselining', 'PCI DSS'], evidenceType: 'Shell Command', executableNow: true, runtimeStatus: 'Ready', controlFamily: 'Encryption in Transit' },
-  { controlId: 'TOM-005', technology: 'Tomcat', controlName: 'Shutdown Port Disabled', command: 'grep -i shutdown server.xml', frameworks: ['Middleware Baselining'], evidenceType: 'Shell Command', executableNow: false, runtimeStatus: 'Configuration Required', controlFamily: 'Hardening' },
-  { controlId: 'K8S-009', technology: 'Kubernetes', controlName: 'Pod Security Admission', command: 'kubectl get ns -o json', frameworks: ['Container Platform Baselining'], evidenceType: 'API', executableNow: false, runtimeStatus: 'Connector Missing', controlFamily: 'Workload Security' },
-  { controlId: 'TRV-001', technology: 'Trivy', controlName: 'Image Vulnerability Scan', command: 'trivy image --severity HIGH,CRITICAL', frameworks: ['VAPT', 'AppSec'], evidenceType: 'API', executableNow: true, runtimeStatus: 'Ready', controlFamily: 'Vulnerability Management' },
-  { controlId: 'GTL-001', technology: 'GitLeaks', controlName: 'Secret Scan', command: 'gitleaks detect --report-format json', frameworks: ['AppSec', 'AI SDLC'], evidenceType: 'API', executableNow: true, runtimeStatus: 'Ready', controlFamily: 'Secrets Management' },
-  { controlId: 'SNQ-002', technology: 'SonarQube', controlName: 'Quality Gate Status', command: 'GET /api/qualitygates/project_status', frameworks: ['AppSec', 'ASST'], evidenceType: 'API', executableNow: false, runtimeStatus: 'Connector Missing', controlFamily: 'Code Quality' },
+  { controlId: 'DB-001', technology: 'PostgreSQL', controlName: 'SSL Enabled', command: 'SHOW ssl;', frameworks: ['DB Baselining', 'PCI DSS', 'DPSC'], evidenceType: 'SQL Output', executableNow: false, runtimeStatus: 'Dependency Missing', controlFamily: 'Encryption in Transit', mode: 'SIMULATED' },
+  { controlId: 'DB-014', technology: 'PostgreSQL', controlName: 'Password Encryption', command: 'SHOW password_encryption;', frameworks: ['DB Baselining', 'CSITE'], evidenceType: 'SQL Output', executableNow: false, runtimeStatus: 'Dependency Missing', controlFamily: 'Authentication', mode: 'SIMULATED' },
+  { controlId: 'ORA-003', technology: 'Oracle', controlName: 'Audit Trail Enabled', command: "SELECT value FROM v$parameter WHERE name='audit_trail';", frameworks: ['DB Baselining', 'RBI Cyber Security'], evidenceType: 'SQL Output', executableNow: false, runtimeStatus: 'Connector Missing', controlFamily: 'Audit Logging', mode: 'SIMULATED' },
+  { controlId: 'LNX-007', technology: 'Linux', controlName: 'SSH Root Login Disabled', command: 'grep -i "^PermitRootLogin" /etc/ssh/sshd_config', frameworks: ['OS Baselining', 'CSITE'], evidenceType: 'Shell Command', executableNow: true, runtimeStatus: 'Ready', controlFamily: 'Remote Access', mode: 'SIMULATED' },
+  { controlId: 'LNX-021', technology: 'Linux', controlName: 'Auditd Running', command: 'systemctl is-active auditd', frameworks: ['OS Baselining'], evidenceType: 'Shell Command', executableNow: true, runtimeStatus: 'Ready', controlFamily: 'Audit Logging', mode: 'SIMULATED' },
+  { controlId: 'WIN-004', technology: 'Windows', controlName: 'Password History', command: 'Get-ADDefaultDomainPasswordPolicy | Select PasswordHistoryCount', frameworks: ['OS Baselining', 'MBSS'], evidenceType: 'PowerShell', executableNow: false, runtimeStatus: 'Configuration Required', controlFamily: 'Authentication', mode: 'SIMULATED' },
+  { controlId: 'NGX-002', technology: 'NGINX', controlName: 'TLS Protocols', command: 'nginx -T | grep ssl_protocols', frameworks: ['Middleware Baselining', 'PCI DSS'], evidenceType: 'Shell Command', executableNow: true, runtimeStatus: 'Ready', controlFamily: 'Encryption in Transit', mode: 'SIMULATED' },
+  { controlId: 'TOM-005', technology: 'Tomcat', controlName: 'Shutdown Port Disabled', command: 'grep -i shutdown server.xml', frameworks: ['Middleware Baselining'], evidenceType: 'Shell Command', executableNow: false, runtimeStatus: 'Configuration Required', controlFamily: 'Hardening', mode: 'SIMULATED' },
+  { controlId: 'K8S-009', technology: 'Kubernetes', controlName: 'Pod Security Admission', command: 'kubectl get ns -o json', frameworks: ['Container Platform Baselining'], evidenceType: 'API', executableNow: false, runtimeStatus: 'Connector Missing', controlFamily: 'Workload Security', mode: 'SIMULATED' },
+  { controlId: 'TRV-001', technology: 'Trivy', controlName: 'Image Vulnerability Scan', command: 'trivy image --severity HIGH,CRITICAL', frameworks: ['VAPT', 'AppSec'], evidenceType: 'API', executableNow: true, runtimeStatus: 'Ready', controlFamily: 'Vulnerability Management', mode: 'SIMULATED' },
+  { controlId: 'GTL-001', technology: 'GitLeaks', controlName: 'Secret Scan', command: 'gitleaks detect --report-format json', frameworks: ['AppSec', 'AI SDLC'], evidenceType: 'API', executableNow: true, runtimeStatus: 'Ready', controlFamily: 'Secrets Management', mode: 'SIMULATED' },
+  { controlId: 'SNQ-002', technology: 'SonarQube', controlName: 'Quality Gate Status', command: 'GET /api/qualitygates/project_status', frameworks: ['AppSec', 'ASST'], evidenceType: 'API', executableNow: false, runtimeStatus: 'Connector Missing', controlFamily: 'Code Quality', mode: 'SIMULATED' },
 ]
 
 function pqFilter(technology?: string, framework?: string, controlFamily?: string) {
@@ -1130,7 +1130,7 @@ export function mockEvidenceSummaryReport(applicationSlug?: string, framework?: 
       })
     }
   }
-  const byVerdict = { PASS: 0, WARNING: 0, FAIL: 0, NOT_APPLICABLE: 0, NOT_ASSESSED: 0 }
+  const byVerdict = { PASS: 0, WARNING: 0, FAIL: 0, NOT_APPLICABLE: 0, NOT_ASSESSED: 0, AWAITING_REVIEW: 0 }
   let records = 0
   let stale = 0
   let mismatch = 0
@@ -2558,6 +2558,7 @@ const VERDICT_WORD: Record<EvidenceSummary['verdict'], string> = {
   FAIL: 'fails an automated check',
   NOT_APPLICABLE: 'not applicable to this target',
   NOT_ASSESSED: 'collected, not assessed (no automated rule)',
+  AWAITING_REVIEW: 'Awaiting Review',
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`

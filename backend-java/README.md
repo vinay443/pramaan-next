@@ -45,7 +45,7 @@ Behavioural reference: the ECS system (`../../ecs-enterprise-backup`, read-only)
 PRAMAAN_PREDEFINED_QUERIES_MODE=LIVE ./run-local.sh
 ```
 
-Do not chain `docker compose up -d && ./mvnw spring-boot:run` manually — `docker
+Do not chain `podman compose up -d && ./mvnw spring-boot:run` manually — `podman
 compose up -d` returns as soon as the container process starts, not once
 Postgres actually accepts connections, so Flyway can race it on a cold start
 (`FlywaySqlException: Connection to localhost:5433 refused`, intermittent —
@@ -63,4 +63,4 @@ Focused run (Phase 1 suite):
 ./mvnw "-Dtest=SummaryTemplatesTest,RedactorTest,*SummarizerTest,DocumentSignalsTest,EvidenceSummaryServiceTest,EvidenceSummaryReportTest,ReportControllerWebTest,ControlCatalogTest" test
 ```
 
-Tests use H2 (`application-test.yml`), the in-memory object store, and mock integrations — no Docker needed.
+Tests use H2 (`application-test.yml`), the in-memory object store, and mock integrations — no containers needed.

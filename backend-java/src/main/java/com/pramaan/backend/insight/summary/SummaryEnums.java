@@ -6,7 +6,7 @@ public final class SummaryEnums {
     private SummaryEnums() {}
 
     /** Worst-of over the persisted check results; NOT_ASSESSED when there are none. */
-    public enum Verdict { PASS, WARNING, FAIL, NOT_APPLICABLE, NOT_ASSESSED }
+    public enum Verdict { PASS, WARNING, FAIL, NOT_APPLICABLE, NOT_ASSESSED, AWAITING_REVIEW }
 
     public enum Severity { INFO, WARNING, FAIL }
 

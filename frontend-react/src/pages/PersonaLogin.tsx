@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 export const PERSONA_STORAGE_KEY = 'pramaan_selected_persona'
 
@@ -75,11 +75,12 @@ export const OBSERVATION_WRITE_ROLES: PersonaCode[] = ['AUDITOR', 'ADMIN']
 export function PersonaLogin() {
   const [selected, setSelected] = useState<PersonaCode | ''>('')
   const navigate = useNavigate()
+  const from = (useLocation().state as { from?: string } | null)?.from
 
   function handleContinue() {
     if (!selected) return
     setPersonaCode(selected)
-    navigate('/dashboard')
+    navigate(from ?? '/dashboard')
   }
 
   return (

@@ -50,6 +50,11 @@ class YugabyteLiveExecutor implements TechnologyLiveExecutor {
         this.jdbc = new JdbcTemplate(dataSource);
     }
 
+    /** Connection shared with {@link Phase1Collector}. */
+    JdbcTemplate jdbc() {
+        return jdbc;
+    }
+
     @Override
     public boolean supports(PredefinedQuery q) {
         return "YugabyteDB".equals(q.technology()) && q.command() != null && !q.command().isBlank();

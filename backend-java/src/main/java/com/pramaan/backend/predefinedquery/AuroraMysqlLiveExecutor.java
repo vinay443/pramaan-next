@@ -15,7 +15,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 /**
  * Real execution against a MySQL-protocol target for the catalogue's Aurora MySQL
  * controls. There is no official local Aurora image, so this connects to plain
- * {@code mysql:8.0} (docker-compose's {@code aurora-mysql} service) — Aurora MySQL
+ * {@code mysql:8.0} (podman-compose's {@code aurora-mysql} service) — Aurora MySQL
  * is wire/protocol compatible, and every current catalogue entry is answerable via
  * {@code SHOW VARIABLES}/{@code SHOW STATUS}/{@code information_schema}, all of
  * which behave identically on both.
@@ -46,10 +46,15 @@ class AuroraMysqlLiveExecutor implements TechnologyLiveExecutor {
         DriverManagerDataSource dataSource = new DriverManagerDataSource();
         dataSource.setDriverClassName("com.mysql.cj.jdbc.Driver");
         dataSource.setUrl("jdbc:mysql://" + host + ":" + port + "/" + database
-                + "?connectTimeout=2000&socketTimeout=5000&useSSL=false&allowPublicKeyRetrieval=true");
+                + "?connectTimeout=2000&socketTimeout=5000&sslMode=PREFERRED&allowPublicKeyRetrieval=true");
         dataSource.setUsername(user);
         dataSource.setPassword(password);
         this.jdbc = new JdbcTemplate(dataSource);
+    }
+
+    /** Connection shared with {@link Phase1Collector}. */
+    JdbcTemplate jdbc() {
+        return jdbc;
     }
 
     @Override

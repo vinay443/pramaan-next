@@ -16,15 +16,15 @@ direct inspection on 2026-09-08. Update this file when a baseline version change
 | TypeScript | 5.6.x | 5.6.3 (`typescript ^5.6.3`) | `frontend-react/package.json` | PASS |
 | React | 18.3.x | 18.3.1 (`react ^18.3.1`) | `package.json` | PASS |
 | Vite | 5.4.x | 5.4.21 | `package.json` | PASS |
-| Docker Engine | 24+ | 29.7.2 | host | PASS |
+| Podman | 5+ | 6.2.0 (podman-compose 1.6.0) | host | PASS |
 
-## Docker images (`docker-compose.yml`)
+## Container images (`podman-compose.yml`)
 
 | Service | Image | Pinned | Status |
 |---------|-------|--------|--------|
-| postgres | `postgres:16` | major tag only | PARTIAL (acceptable; no digest) |
-| pgvector | `pgvector/pgvector:pg16` | major tag | PASS |
-| minio | `minio/minio:latest` | **not pinned** | FAIL — see gaps |
+| postgres | `docker.io/library/postgres:16` | major tag only | PARTIAL (acceptable; no digest) |
+| pgvector | `docker.io/pgvector/pgvector:pg16` | major tag | PASS |
+| minio | `cgr.dev/chainguard/minio:latest` | not pinned (matches ecs-poc-v2) | PARTIAL |
 
 Ports: postgres `5433:5432`, pgvector `5434:5432`, minio `9000/9001`.
 
@@ -57,7 +57,7 @@ dependencies (stdlib only).
 
 ## Known baseline gaps (non-blocking)
 
-1. `minio/minio:latest` → pin to a dated release tag (e.g. `RELEASE.2025-xx-xxTxx-xx-xxZ`).
+1. ~~minio unpinned~~ — done 2026-10-28 (see CLAUDE.md decision log).
 2. Node not pinned — add `frontend-react/.nvmrc` (`22` or `24`) and an
    `"engines": { "node": ">=22" }` block; commit `package-lock.json`.
 3. `agents-go/go.mod` — consider adding `toolchain go1.23.x` so all builds use

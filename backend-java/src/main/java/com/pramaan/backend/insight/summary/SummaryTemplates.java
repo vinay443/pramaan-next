@@ -83,6 +83,7 @@ public final class SummaryTemplates {
             case FAIL -> "fails an automated check";
             case NOT_APPLICABLE -> "not applicable to this target";
             case NOT_ASSESSED -> "collected, not assessed (no automated rule)";
+            case AWAITING_REVIEW -> "Awaiting Review";
         };
     }
 

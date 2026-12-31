@@ -58,7 +58,7 @@ public class EvidenceSummaryReport {
                          List<ControlRow> controls) {}
 
     private static final List<Verdict> WORST_FIRST = List.of(
-            Verdict.FAIL, Verdict.WARNING, Verdict.PASS, Verdict.NOT_APPLICABLE, Verdict.NOT_ASSESSED);
+            Verdict.FAIL, Verdict.WARNING, Verdict.PASS, Verdict.NOT_APPLICABLE, Verdict.AWAITING_REVIEW, Verdict.NOT_ASSESSED);
 
     private final CompletenessService completeness;
     private final EvidenceQueryService evidence;
@@ -147,7 +147,7 @@ public class EvidenceSummaryReport {
     private static Totals totals(List<ControlRow> controls) {
         Map<String, Integer> byVerdict = new LinkedHashMap<>();
         for (Verdict v : new Verdict[]{Verdict.PASS, Verdict.WARNING, Verdict.FAIL, Verdict.NOT_APPLICABLE,
-                Verdict.NOT_ASSESSED}) {
+                Verdict.NOT_ASSESSED, Verdict.AWAITING_REVIEW}) {
             byVerdict.put(v.name(), 0);
         }
         int missing = 0, records = 0, stale = 0, mismatch = 0;

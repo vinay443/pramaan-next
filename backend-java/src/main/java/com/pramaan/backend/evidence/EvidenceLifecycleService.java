@@ -93,6 +93,20 @@ public class EvidenceLifecycleService {
         }
     }
 
+    /** Machine-collected evidence goes straight to the auditor queue (DRAFT -> SUBMITTED). No verdict is implied. */
+    @Transactional
+    public void submitCollected(UUID evidenceId, String actor) {
+        EvidenceRecord r = records.findById(evidenceId)
+                .orElseThrow(() -> ApiException.notFound("Unknown evidence: " + evidenceId));
+        if (r.getLifecycleState() != EvidenceLifecycleState.DRAFT) {
+            return;
+        }
+        Instant now = clock.instant();
+        r.applyLifecycle(EvidenceLifecycleState.SUBMITTED, null, "collected - awaiting review", now);
+        append(r, EvidenceLifecycleState.DRAFT, EvidenceLifecycleState.SUBMITTED,
+                LifecycleAction.SUBMIT.name(), actor, "collected - awaiting review", now);
+    }
+
     /**
      * A scheduler run found this evidence unchanged and skipped it. Audit-only: no new version, object or
      * hash change, and the lifecycle state is left as is. At most one event per (evidence, run).

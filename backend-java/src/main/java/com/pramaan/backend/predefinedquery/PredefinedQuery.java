@@ -21,7 +21,25 @@ public record PredefinedQuery(
         String evidenceType,
         boolean executableNow,
         String runtimeStatus,
-        String controlFamily) {
+        String controlFamily,
+        String version,
+        String check) {
+
+    public PredefinedQuery {
+        version = version == null || version.isBlank() ? "1.0" : version;
+    }
+
+    public PredefinedQuery(String controlId, String technology, String controlName, String command,
+                           List<String> frameworks, String evidenceType, boolean executableNow,
+                           String runtimeStatus, String controlFamily) {
+        this(controlId, technology, controlName, command, frameworks, evidenceType, executableNow,
+                runtimeStatus, controlFamily, null, null);
+    }
+
+    /** Strict controls (a non-null {@code check}) are collected only by {@link Phase1Collector}. */
+    public boolean strict() {
+        return check != null && !check.isBlank();
+    }
 
     public List<String> frameworksOrEmpty() {
         return frameworks == null ? List.of() : frameworks;

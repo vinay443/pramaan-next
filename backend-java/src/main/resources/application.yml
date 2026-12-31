@@ -39,14 +39,14 @@ management:
 
 pramaan:
   # Object storage abstraction. driver: filesystem | memory | minio (default here —
-  # this is the Docker-backed default profile that start.sh's Demo/Low-mem options
-  # start the minio container for; the no-Docker 'dev' profile overrides back to
+  # this is the container-backed default profile that start.sh's Demo/Low-mem options
+  # start the minio container for; the no-container 'dev' profile overrides back to
   # filesystem in application-dev.yml).
   object-store:
     driver: ${PRAMAAN_OBJECT_STORE_DRIVER:minio}
     filesystem:
       root: ${PRAMAAN_OBJECT_STORE_ROOT:./data/object-store}
-    # Connection for the docker-compose `minio` service (host-mapped ports — this
+    # Connection for the podman-compose `minio` service (host-mapped ports — this
     # app runs on the host, not inside compose's network). Only used when
     # driver=minio; start.sh's option D sets that driver via a JVM system property,
     # it isn't the global default.
@@ -96,13 +96,13 @@ pramaan:
   predefined-queries:
     mode: ${PRAMAAN_PREDEFINED_QUERIES_MODE:SIMULATED}
   # Real target for the Aerospike predefined-query controls in LIVE mode — see
-  # docker-compose.yml's `aerospike` service (same default port/namespace).
+  # podman-compose.yml's `aerospike` service (same default port/namespace).
   aerospike:
     host: ${PRAMAAN_AEROSPIKE_HOST:localhost}
     port: ${PRAMAAN_AEROSPIKE_PORT:3000}
     namespace: ${PRAMAAN_AEROSPIKE_NAMESPACE:test}
   # Real target for the NGINX predefined-query controls in LIVE mode — see
-  # docker-compose.yml's `nginx` service (host-mapped to 8081 — 8080 inside the
+  # podman-compose.yml's `nginx` service (host-mapped to 8081 — 8080 inside the
   # container collides with this app's own server.port). config-path must point
   # at the same file bind-mounted into that container (relative to backend-java/,
   # this app's working directory) so the grep-based controls read the config the
@@ -113,7 +113,7 @@ pramaan:
     status-path: ${PRAMAAN_NGINX_STATUS_PATH:/nginx_status}
     config-path: ${PRAMAAN_NGINX_CONFIG_PATH:../infra/nginx/nginx.conf}
   # Real target for the Aurora MySQL predefined-query controls in LIVE mode — see
-  # docker-compose.yml's `aurora-mysql` service (plain mysql:8.0 standing in for
+  # podman-compose.yml's `aurora-mysql` service (plain mysql:8.0 standing in for
   # Aurora — no official local Aurora image exists; wire/protocol compatible for
   # every control this catalogue currently has).
   aurora-mysql:
@@ -123,7 +123,7 @@ pramaan:
     user: ${PRAMAAN_AURORA_MYSQL_USER:root}
     password: ${PRAMAAN_AURORA_MYSQL_PASSWORD:pramaan}
   # Real target for the YugabyteDB predefined-query controls in LIVE mode — see
-  # docker-compose.yml's `yugabytedb` service (YSQL is PostgreSQL-wire-compatible,
+  # podman-compose.yml's `yugabytedb` service (YSQL is PostgreSQL-wire-compatible,
   # so this reuses org.postgresql, same as PostgresLiveExecutor). Host-mapped to
   # 5435 — 5433/5434 are already used by the postgres/pgvector services.
   yugabytedb:
@@ -133,7 +133,7 @@ pramaan:
     user: ${PRAMAAN_YUGABYTEDB_USER:yugabyte}
     password: ${PRAMAAN_YUGABYTEDB_PASSWORD:}
   # Real target for the RHEL predefined-query controls in LIVE mode — see
-  # docker-compose.yml's `rhel` service (rockylinux:9 + openssh-server, no
+  # podman-compose.yml's `rhel` service (ubi9 + openssh-server, no
   # systemd/PID 1 init — see that service's comment for the firewalld/auditd
   # control limitation this implies). Host-mapped to 2222 — port 22 isn't
   # available for host binding without root or would collide with the host's
@@ -148,7 +148,7 @@ pramaan:
     password: ${PRAMAAN_RHEL_PASSWORD:pramaan}
     private-key-path: ${PRAMAAN_RHEL_PRIVATE_KEY_PATH:}
   # Real target for the Oracle predefined-query controls in LIVE mode — see
-  # docker-compose.yml's `oracle` service (gvenzl/oracle-free, service name
+  # podman-compose.yml's `oracle` service (gvenzl/oracle-free, service name
   # FREEPDB1 — the image's default pluggable database). Connects as SYSTEM:
   # several controls query dba_*/v$session views that need SELECT_CATALOG_ROLE
   # or DBA privilege, which an ordinary schema user doesn't have by default —
@@ -161,6 +161,10 @@ pramaan:
     service-name: ${PRAMAAN_ORACLE_SERVICE_NAME:FREEPDB1}
     user: ${PRAMAAN_ORACLE_USER:system}
     password: ${PRAMAAN_ORACLE_PASSWORD:pramaan}
+  # Strict (Phase 1) controls: approved asset bindings, pramaan.phase1.* (see Phase1Properties). Blank = the control
+  # reports "Collection failed"; nothing is simulated. application-phase1-local.yml binds the local containers.
+  phase1:
+    environment: ${PRAMAAN_PHASE1_ENVIRONMENT:}
   scheduler:
     # Background @Scheduled trigger. Off by default; runs are normally API-triggered.
     auto-enabled: ${PRAMAAN_SCHEDULER_AUTO:false}
@@ -220,12 +224,12 @@ pramaan:
   ai:
     # mode: mock (deterministic, no external calls) | live (call the HTTP model APIs)
     mode: ${PRAMAAN_AI_MODE:mock}
-    # vector-store: memory | pgvector (default here — this is the Docker-backed
+    # vector-store: memory | pgvector (default here — this is the container-backed
     # default profile that start.sh's Demo/Low-mem options start the pgvector
-    # container for; the no-Docker 'dev' profile overrides back to memory in
+    # container for; the no-container 'dev' profile overrides back to memory in
     # application-dev.yml).
     vector-store: ${PRAMAAN_AI_VECTOR_STORE:pgvector}
-    # Dedicated pgvector container/DB (docker-compose `pgvector` service, host-mapped
+    # Dedicated pgvector container/DB (podman-compose `pgvector` service, host-mapped
     # port — see PgVectorEmbeddingStore). Only connected to when vector-store=pgvector.
     pgvector:
       url: ${PRAMAAN_AI_PGVECTOR_URL:jdbc:postgresql://localhost:5434/pramaan_vectors}

@@ -24,7 +24,7 @@ pramaan:
     filesystem:
       root: ./target/dev-object-store
   ai:
-    # No containers exist here — override the (now Docker-backed) base default
+    # No containers exist here — override the (now container-backed) base default
     # of pgvector back to memory.
     vector-store: memory
   integrations:

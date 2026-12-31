@@ -2,7 +2,7 @@ name: pramaan-next
 
 services:
   postgres:
-    image: postgres:16
+    image: docker.io/library/postgres:16
     container_name: pramaan-postgres
     environment:
       POSTGRES_USER: pramaan
@@ -23,7 +23,7 @@ services:
   # backend-java (pramaan.ai.vector-store defaults to memory / object store
   # defaults to filesystem). Intentional — see CLAUDE.md decision log.
   pgvector:
-    image: pgvector/pgvector:pg16
+    image: docker.io/pgvector/pgvector:pg16
     container_name: pramaan-pgvector
     environment:
       POSTGRES_USER: pramaan
@@ -44,9 +44,10 @@ services:
   # backend-java (pramaan.ai.vector-store defaults to memory / object store
   # defaults to filesystem). Intentional — see CLAUDE.md decision log.
   minio:
-    image: quay.io/minio/minio:latest
+    image: cgr.dev/chainguard/minio:latest
+    user: "0:0"
     container_name: pramaan-minio
-    command: server /data --console-address ":9001"
+    command: ["server", "/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: pramaan
       MINIO_ROOT_PASSWORD: pramaan-secret
@@ -65,7 +66,8 @@ services:
   # (backend-java's AerospikeLiveExecutor). Community Edition, single node,
   # default namespace "test" to match pramaan.aerospike.namespace's default.
   aerospike:
-    image: aerospike/aerospike-server:latest
+    profiles: ["poc"]
+    image: docker.io/aerospike/aerospike-server:latest
     container_name: pramaan-aerospike
     environment:
       NAMESPACE: test
@@ -89,7 +91,8 @@ services:
   # container (matching nginx.conf's `listen 8080;`) collides with the
   # backend-java app itself, which already owns host port 8080.
   nginx:
-    image: nginx:latest
+    profiles: ["poc"]
+    image: docker.io/library/nginx:1.27-alpine
     container_name: pramaan-nginx
     ports:
       - "8081:8080"
@@ -110,7 +113,8 @@ services:
   # Aurora-managed behavior (replica lag, failover config, storage-level
   # encryption) have no equivalent here — see AuroraMysqlLiveExecutor's Javadoc.
   aurora-mysql:
-    image: mysql:8.0
+    profiles: ["poc"]
+    image: docker.io/library/mysql:8.0
     container_name: pramaan-aurora-mysql
     environment:
       MYSQL_ROOT_PASSWORD: pramaan
@@ -132,9 +136,10 @@ services:
   # needed. Host-mapped to 5435 — 5433/5434 are already used by the
   # postgres/pgvector services above.
   yugabytedb:
-    image: yugabytedb/yugabyte:latest
+    profiles: ["poc"]
+    image: docker.io/yugabytedb/yugabyte:2.20.5.0-b72
     container_name: pramaan-yugabytedb
-    command: ["bin/yugabyted", "start", "--background=false"]
+    command: ["bin/yugabyted", "start", "--daemon=false", "--background=false"]
     ports:
       - "5435:5433"
     healthcheck:
@@ -154,7 +159,8 @@ services:
   # SQL probe. Default free-tier service name FREEPDB1, connects as SYSTEM
   # (see OracleLiveExecutor's Javadoc for the privilege tradeoff).
   oracle:
-    image: gvenzl/oracle-free:latest
+    profiles: ["poc"]
+    image: docker.io/gvenzl/oracle-free:23-slim
     container_name: pramaan-oracle
     environment:
       ORACLE_PASSWORD: pramaan
@@ -171,7 +177,7 @@ services:
 
   # Real target for the RHEL predefined-query controls in LIVE mode
   # (backend-java's RhelLiveExecutor). No official RHEL image exists locally —
-  # rockylinux:9 stands in (binary-compatible OS/security-posture surface for
+  # Red Hat UBI9 stands in (same OS/security-posture surface for
   # every control this catalogue currently has) with openssh-server installed
   # and started directly, since the base image has no systemd/PID 1 init.
   # Known limitation from that: the firewalld/auditd controls (RH8/RH9
@@ -180,11 +186,14 @@ services:
   # to 2222 — port 22 isn't available for host binding without root and would
   # collide with the host's own sshd.
   rhel:
-    image: rockylinux:9
+    profiles: ["poc"]
+    image: registry.access.redhat.com/ubi9/ubi:latest
     container_name: pramaan-rhel
-    command: >
+    # packages are installed only when missing, so later starts need no network
+    command: &rhel-command >
       bash -c "
-        dnf install -y openssh-server passwd >/dev/null &&
+        (rpm -q openssh-server openssl libselinux-utils passwd >/dev/null ||
+        dnf install -y openssh-server openssl libselinux-utils passwd >/dev/null) &&
         ssh-keygen -A &&
         echo 'root:pramaan' | chpasswd &&
         sed -i 's/^#PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config &&
@@ -193,7 +202,10 @@ services:
       "
     ports:
       - "2222:22"
-    healthcheck:
+    volumes:
+      # public test certificate for the certificate-expiry control (no private key exists)
+      - ./infra/certs/test-public.pem:/etc/pki/pramaan/test-public.pem:ro
+    healthcheck: &rhel-healthcheck
       # Reads the actual SSH banner rather than just checking the port is open,
       # so this only reports healthy once sshd itself is accepting connections.
       test: ["CMD-SHELL", "timeout 2 bash -c 'cat < /dev/tcp/127.0.0.1/22' | grep -q '^SSH-'"]
@@ -201,6 +213,16 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+
+  # RHEL 8 stand-in for the RH8-* controls (they refuse to run on any other major version).
+  rhel8:
+    profiles: ["poc"]
+    image: registry.access.redhat.com/ubi8/ubi:latest
+    container_name: pramaan-rhel8
+    command: *rhel-command
+    ports:
+      - "2223:22"
+    healthcheck: *rhel-healthcheck
 
 volumes:
   postgres-data:

@@ -72,6 +72,7 @@ import type {
   OnboardingScanView,
   Page,
   PredefinedQueryCatalog,
+  PredefinedQueryRun,
   PredefinedQueryRunResult,
   PredefinedQueryRunSummary,
   RegulatoryFiling,
@@ -1099,6 +1100,15 @@ export function runPredefinedQuery(controlId: string, applicationSlug?: string):
         { method: 'POST' },
       ),
     () => mock.mockRunPredefinedQuery(controlId, applicationSlug),
+  )
+}
+
+export function listPredefinedQueryRuns(
+  f: { controlId?: string; evidenceId?: string } = {},
+): Promise<PredefinedQueryRun[]> {
+  return withFallback(
+    () => apiFetch<PredefinedQueryRun[]>(`/api/v1/predefined-queries/history${buildQuery(f)}`),
+    () => [],
   )
 }
 

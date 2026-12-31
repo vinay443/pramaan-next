@@ -7,6 +7,7 @@ import com.pramaan.backend.evidence.EvidenceDtos.IngestOutcome;
 import com.pramaan.backend.evidence.EvidenceDtos.IngestRequest;
 import com.pramaan.backend.evidence.EvidenceDtos.IngestResult;
 import com.pramaan.backend.evidence.EvidenceIngestionService;
+import com.pramaan.backend.evidence.EvidenceLifecycleService;
 import com.pramaan.backend.evidence.repo.EvidenceRecordRepository;
 import com.pramaan.backend.insight.EvidenceEmbeddingIndexer;
 import com.pramaan.backend.predefinedquery.PredefinedQueryDtos.CatalogItemView;
@@ -43,11 +44,18 @@ public class PredefinedQueryService {
     private final EvidenceRecordRepository records;
     private final EvidenceEmbeddingIndexer embeddingIndexer;
     private final Clock clock;
+    private final Phase1Collector strictCollector;
+    private final EvidenceLifecycleService lifecycle;
+    private final QueryRunRepository history;
 
     public PredefinedQueryService(PredefinedQueryCatalog catalog, PredefinedQueryExecutor executor,
                                   EvidenceIngestionService ingestion, ApplicationRepository applications,
                                   EvidenceRecordRepository records, EvidenceEmbeddingIndexer embeddingIndexer,
-                                  Clock clock) {
+                                  Clock clock, Phase1Collector strictCollector,
+                                  EvidenceLifecycleService lifecycle, QueryRunRepository history) {
+        this.history = history;
+        this.strictCollector = strictCollector;
+        this.lifecycle = lifecycle;
         this.catalog = catalog;
         this.executor = executor;
         this.ingestion = ingestion;
@@ -59,7 +67,8 @@ public class PredefinedQueryService {
 
     public CatalogResponse list(String technology, String framework, String controlFamily) {
         List<CatalogItemView> items = catalog.filter(technology, framework, controlFamily).stream()
-                .map(q -> CatalogItemView.from(q, executor.supportsLive(q)))
+                .map(q -> CatalogItemView.from(q,
+                        q.strict() ? strictCollector.ready(q) : executor.supportsLive(q)))
                 .toList();
         return new CatalogResponse(items.size(), catalog.technologies(), catalog.frameworks(),
                 catalog.controlFamilies(), items);
@@ -91,16 +100,35 @@ public class PredefinedQueryService {
                 default -> failed++;
             }
         }
-        String msg = "ran %d predefined queries for '%s' (%s): %d ingested, %d duplicates, %d failed"
-                .formatted(queries.size(), app, executor.mode(), ingested, duplicates, failed);
+        String msg = "ran %d predefined queries for '%s': %d ingested, %d duplicates, %d failed"
+                .formatted(queries.size(), app, ingested, duplicates, failed);
         log.info(msg);
         return new RunSummary(queries.size(), ingested, duplicates, failed, app, executor.mode(),
                 msg, results);
     }
 
+    /** Newest first, optionally for one control or one evidence record. */
+    public List<QueryRun> history(String controlId, UUID evidenceId) {
+        if (evidenceId != null) {
+            return history.findTop200ByEvidenceIdOrderByRunAtDesc(evidenceId);
+        }
+        return controlId == null || controlId.isBlank() ? history.findTop200ByOrderByRunAtDesc()
+                : history.findTop200ByControlIdOrderByRunAtDesc(controlId);
+    }
+
     private QueryRunResult runOne(PredefinedQuery q, String applicationSlug, Instant asOf) {
+        QueryRunResult result = attempt(q, applicationSlug, asOf);
+        history.save(new QueryRun(result, asOf));
+        return result;
+    }
+
+    private QueryRunResult attempt(PredefinedQuery q, String applicationSlug, Instant asOf) {
+        // strict controls are never simulated; others are live only if an executor claims them
+        String mode = q.strict() || executor.supportsLive(q) ? "LIVE" : "SIMULATED";
         try {
-            PredefinedQueryExecutor.Output out = executor.execute(q, applicationSlug, asOf);
+            PredefinedQueryExecutor.Output out = q.strict()
+                    ? strictCollector.collect(q, applicationSlug, asOf)
+                    : executor.execute(q, applicationSlug, asOf);
             IngestRequest req = new IngestRequest(
                     applicationSlug,
                     q.controlId(),
@@ -118,12 +146,20 @@ public class PredefinedQueryService {
             // Predefined-query controls aren't in ControlFrameworkCatalog — tag the
             // evidence with the catalogue entry's own full framework list.
             IngestResult ir = ingestion.ingest(req, null, q.frameworksOrEmpty());
+            if (q.strict()) {
+                lifecycle.submitCollected(UUID.fromString(ir.evidenceId()), SOURCE_SYSTEM);
+            }
             indexEmbedding(ir);
-            return new QueryRunResult(q.controlId(), q.technology(), applicationSlug, executor.mode(),
+            return new QueryRunResult(q.controlId(), q.technology(), applicationSlug, mode,
                     ir.outcome().name(), ir.evidenceId(), ir.sha256(), null, truncate(out.content()));
+        } catch (Phase1Collector.CollectionFailedException ex) {
+            // nothing is stored: a failed query is never a control verdict
+            log.warn("collection failed for {} / {}: {}", q.controlId(), applicationSlug, ex.getMessage());
+            return new QueryRunResult(q.controlId(), q.technology(), applicationSlug, mode,
+                    "COLLECTION_FAILED", null, null, "Collection failed / Unknown: " + ex.getMessage(), null);
         } catch (RuntimeException ex) {
             log.warn("predefined query {} failed for {}: {}", q.controlId(), applicationSlug, ex.toString());
-            return new QueryRunResult(q.controlId(), q.technology(), applicationSlug, executor.mode(),
+            return new QueryRunResult(q.controlId(), q.technology(), applicationSlug, mode,
                     "FAILED", null, null, ex.getMessage(), null);
         }
     }

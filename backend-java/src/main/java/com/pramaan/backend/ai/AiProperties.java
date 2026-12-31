@@ -32,7 +32,7 @@ public record AiProperties(
 
     /**
      * Connection for the dedicated pgvector database (a separate container/DB from
-     * the main {@code spring.datasource} — see {@code docker-compose.yml}'s
+     * the main {@code spring.datasource} — see {@code podman-compose.yml}'s
      * {@code pgvector} service). Deliberately its own {@link javax.sql.DataSource},
      * not the app's primary one: the primary DB is plain PostgreSQL with no
      * {@code vector} extension available.

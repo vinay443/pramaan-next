@@ -61,4 +61,4 @@ Target file: JSON array of `{kind,name,application,technology,address,params}`.
 go test ./...
 ```
 
-Pure Go, standard library only — no Docker, no network, no backend.
+Pure Go, standard library only — no containers, no network, no backend.

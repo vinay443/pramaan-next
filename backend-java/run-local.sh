@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Starts the backend against the Docker storage stack, waiting for Postgres
+# Starts the backend against the Podman storage stack, waiting for Postgres
 # to actually accept connections first (not just for the container to start).
 #
-# Do NOT chain `docker compose up -d && ./mvnw spring-boot:run` manually —
-# `docker compose up -d` returns as soon as the container process starts, not
+# Do NOT chain `podman compose up -d && ./mvnw spring-boot:run` manually —
+# `podman compose up -d` returns as soon as the container process starts, not
 # when Postgres is ready to accept connections, so Flyway can race it on a
 # cold start (`FlywaySqlException: Connection to localhost:5433 refused`).
 # Use this script instead.
@@ -13,10 +13,13 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-docker compose up -d postgres pgvector minio
+export PODMAN_COMPOSE_PROVIDER=podman-compose PODMAN_COMPOSE_WARNING_LOGS=false
+podman info >/dev/null 2>&1 || podman machine start
+
+podman compose -f podman-compose.yml up -d postgres pgvector minio
 
 echo "Waiting for Postgres to accept connections..."
-until docker exec pramaan-postgres pg_isready -U pramaan -d pramaan >/dev/null 2>&1; do
+until podman exec pramaan-postgres pg_isready -U pramaan -d pramaan >/dev/null 2>&1; do
   sleep 1
 done
 echo "Postgres is ready."

@@ -126,6 +126,10 @@ export function PredefinedQueryDetail() {
             </dd>
             <dt>Technology</dt>
             <dd>{item.technology}</dd>
+            <dt>Mode</dt>
+            <dd>
+              <StatusPill status={item.mode} />
+            </dd>
             <dt>Evidence type</dt>
             <dd>{item.evidenceType}</dd>
             <dt>Runtime status</dt>
@@ -135,6 +139,7 @@ export function PredefinedQueryDetail() {
             </dd>
           </dl>
           {runError ? <ErrorNote message={runError} /> : null}
+          {runResult?.error ? <ErrorNote message={runResult.error} /> : null}
           {runResult ? (
             <p className="answer">
               <StatusPill status={runResult.outcome} /> mode <code>{runResult.mode}</code> —{' '}

@@ -1,6 +1,7 @@
 package com.pramaan.backend.rules;
 
 import com.pramaan.backend.common.PageResponse;
+import com.pramaan.backend.evidence.CollectedEvidence;
 import com.pramaan.backend.evidence.EvidenceQueryService;
 import com.pramaan.backend.evidence.EvidenceQueryService.EvidenceFilter;
 import com.pramaan.backend.evidence.domain.EvidenceRecord;
@@ -64,6 +65,10 @@ public class RuleEvaluationService {
         int written = 0;
 
         for (EvidenceRecord record : records) {
+            if (CollectedEvidence.awaitsHumanVerdict(record)) {
+                results.deleteAll(results.findByEvidenceRecordId(record.getId()));
+                continue;
+            }
             List<RuleDef> applicable = catalog.rulesFor(record.getFramework(), record.getControlId());
             if (applicable.isEmpty()) {
                 continue;

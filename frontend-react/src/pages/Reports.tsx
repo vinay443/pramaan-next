@@ -209,6 +209,7 @@ const VERDICT_TONE: Record<SummaryVerdict, 'ok' | 'bad' | 'muted' | 'warn'> = {
   FAIL: 'bad',
   NOT_APPLICABLE: 'muted',
   NOT_ASSESSED: 'muted',
+  AWAITING_REVIEW: 'muted',
 }
 
 /** Text label first; the tone only reinforces it. */
